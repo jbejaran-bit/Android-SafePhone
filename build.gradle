@@ -34,3 +34,13 @@ subprojects {
         testImplementation 'junit:junit:4.13.2'
     }
 }
+
+subprojects {
+    tasks.withType(Test).configureEach {
+        if (System.getenv('SAFE_TEST_CA')) {
+            systemProperty 'javax.net.ssl.trustStore', System.getenv('SAFE_TEST_CA')
+            systemProperty 'javax.net.ssl.trustStorePassword', 'changeit'
+            outputs.upToDateWhen { false }
+        }
+    }
+}

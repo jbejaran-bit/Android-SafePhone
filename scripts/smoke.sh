@@ -18,3 +18,6 @@ check_screen es.safephone.child/.Home "Falta vinculación por QR"
 adb shell dumpsys device_policy > policy.txt
 grep -Fq 'es.safephone.child' policy.txt
 echo "Installed both apps, tested start and unpaired owner state"
+adb install child/build/outputs/apk/androidTest/debug/child-debug-androidTest.apk
+adb shell am instrument -w es.safephone.child.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+grep -Fq 'OK (1 test)' instrumentation.txt

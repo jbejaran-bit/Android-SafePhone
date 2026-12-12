@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.dp
 import es.safephone.*
 
 class Home : Screen() {
+    private val camera = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+        checks=policy.issues()
+    }
     private val policy by lazy { Policy(this) }
     private var pending by mutableStateOf<Pending?>(null)
     private var active by mutableStateOf(false)
@@ -81,6 +84,8 @@ class Home : Screen() {
                 if(!active) {
                     Text("Sin restricciones · solo pruebas")
                     checks.forEach { Text(it) }
+                    if(policy.ready && checkSelfPermission(android.Manifest.permission.CAMERA)!=0)
+                        OutlinedButton(onClick={camera.launch(android.Manifest.permission.CAMERA)}) { Text("Permitir lectura de QR") }
                     if(checks.isEmpty() && policy.ready) {
                         Text("Antes de activar, verifica llamadas, marcador de emergencia sin llamar, accesibilidad y cámara para leer QR. Se desactivará la depuración USB.")
                         FilterChip(tested,{tested=!tested},{Text("He realizado las comprobaciones")})

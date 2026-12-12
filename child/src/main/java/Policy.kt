@@ -57,7 +57,10 @@ class Policy(private val c:Context) {
     fun bind(intent:Intent) {
         check(owner)
         if(ready) return
-        val b=intent.getParcelableExtra<PersistableBundle>(EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE) ?: error("QR")
+        @Suppress("DEPRECATION")
+        val b=(if(Build.VERSION.SDK_INT>=33)
+            intent.getParcelableExtra(EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE,PersistableBundle::class.java)
+        else intent.getParcelableExtra<PersistableBundle>(EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE)) ?: error("QR")
         val first=b.getString("primary")!!
         val second=b.getString("backup")!!
         val channel=b.getString("id")!!
@@ -70,7 +73,14 @@ class Policy(private val c:Context) {
         pm.getApplicationInfo(pkg,0).flags and ApplicationInfo.FLAG_SYSTEM != 0
     }.getOrDefault(false)
     private fun trusted(pkg:String) = if(pkg=="com.whatsapp")
-        runCatching { pm.getInstallSourceInfo(pkg).installingPackageName=="com.android.vending" }.getOrDefault(false)
+        runCatching {
+            // SHA-256 signing certificates from whatsapp.com/.well-known/assetlinks.json.
+            listOf("3987D043D10AEFAF5A8710B3671418FE57E0E19B653C9DF82558FEB5FFCE5D44",
+                "FB920D381BEE1B2093F27DC8F13D994DA629DC91887D0529B35C9A2DC4F4A6C2").any { hex ->
+                pm.hasSigningCertificate(pkg,hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray(),
+                    android.content.pm.PackageManager.CERT_INPUT_SHA256)
+            }
+        }.getOrDefault(false)
         else system(pkg)
     fun apps():Map<String,String?> {
         val dialer=telecom.defaultDialerPackage
@@ -96,6 +106,8 @@ class Policy(private val c:Context) {
     fun issues():List<String> = buildList {
         if(!owner) add("Falta Device Owner")
         if(!ready) add("Falta vinculación por QR")
+        if(c.checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            add("Autoriza la cámara para poder leer firmas sin internet")
         if(emergencyPackage()==null) add("Sin marcador de emergencia confirmado")
         apps().filterValues { it==null }.keys.forEach { add("Revisar $it") }
     }
@@ -115,6 +127,10 @@ class Policy(private val c:Context) {
         },ComponentName(c,Home::class.java))
         d.setUninstallBlocked(admin,c.packageName,true)
         restrictions.forEach { d.addUserRestriction(admin,it) }
+        val applied=d.getUserRestrictions(admin)
+        check(restrictions.all { applied.getBoolean(it) })
+        check(d.getLockTaskPackages(admin).toSet()==allowed.toSet())
+        check(d.isUninstallBlocked(admin,c.packageName))
     }
     fun enter(activity:Activity) {
         check(locked && d.isLockTaskPermitted(c.packageName))
