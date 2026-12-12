@@ -21,7 +21,7 @@ class Home : Screen() {
     private var apps by mutableStateOf(emptyMap<String,String?>())
     private var tested by mutableStateOf(false)
 
-    private fun begin() {
+    internal fun begin() {
         val q=Wire.challenge(policy.id,if(policy.locked) "OPEN" else "LOCK")
         pending=Pending(q,policy.keys,SystemClock.elapsedRealtime())
         qr=q
@@ -30,7 +30,7 @@ class Home : Screen() {
             if(pending?.request==q) notice="Solicitud enviada. Espera la firma del adulto."
         }
     }
-    private fun receive(s:String) {
+    internal fun receive(s:String) {
         val p=pending ?: return
         if(!p.accept(s,SystemClock.elapsedRealtime())) {
             notice="Firma incorrecta o caducada. Solicita otra autorización."
@@ -84,10 +84,11 @@ class Home : Screen() {
                 if(!active) {
                     Text("Sin restricciones · solo pruebas")
                     checks.forEach { Text(it) }
+                    VariantPanel(this@Home,policy)
                     if(policy.ready && checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                         OutlinedButton(onClick={camera.launch(android.Manifest.permission.CAMERA)}) { Text("Permitir lectura de QR") }
                     if(checks.isEmpty() && policy.ready) {
-                        Text("Antes de activar, verifica llamadas, marcador de emergencia sin llamar, accesibilidad y cámara para leer QR. Se desactivará la depuración USB.")
+                        Text("Antes de activar, verifica llamadas, marcador de emergencia sin llamar, accesibilidad y cámara para leer QR. La versión de publicación desactiva la depuración USB.")
                         FilterChip(tested,{tested=!tested},{Text("He realizado las comprobaciones")})
                     }
                 }

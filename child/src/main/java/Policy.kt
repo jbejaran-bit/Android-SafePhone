@@ -109,11 +109,11 @@ class Policy(private val c:Context) {
         if(c.checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             add("Autoriza la cámara para poder leer firmas sin internet")
         if(emergencyPackage()==null) add("Sin marcador de emergencia confirmado")
-        apps().filterValues { it==null }.keys.forEach { add("Revisar $it") }
+        if(requireAllApps()) apps().filterValues { it==null }.keys.forEach { add("Revisar $it") }
     }
-    private val restrictions=listOf(DISALLOW_SAFE_BOOT,DISALLOW_FACTORY_RESET,DISALLOW_INSTALL_APPS,
+    private val restrictions=applicable(listOf(DISALLOW_SAFE_BOOT,DISALLOW_FACTORY_RESET,DISALLOW_INSTALL_APPS,
         DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY,DISALLOW_UNINSTALL_APPS,DISALLOW_APPS_CONTROL,
-        DISALLOW_DEBUGGING_FEATURES,DISALLOW_ADD_USER,DISALLOW_USER_SWITCH,DISALLOW_USB_FILE_TRANSFER)
+        DISALLOW_DEBUGGING_FEATURES,DISALLOW_ADD_USER,DISALLOW_USER_SWITCH,DISALLOW_USB_FILE_TRANSFER))
     fun enforce() {
         check(locked)
         val emergency=checkNotNull(emergencyPackage())

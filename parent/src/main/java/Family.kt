@@ -79,8 +79,7 @@ class Family : Screen() {
                         attempt {
                             check(q==request)
                             val signer=result.cryptoObject!!.signature!!
-                            signer.update(q.toByteArray())
-                            val answer=q+"."+Wire.encode(signer.sign())
+                            val answer=signedResponse(q,signer)
                             request=""
                             qr=answer
                             notice="Escanea la firma desde el móvil del menor antes de que caduque la solicitud."

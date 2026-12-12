@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
+[[ "$(adb get-serialno)" == emulator-* && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || exit 2
+child=es.safephone.child.lab
+parent=es.safephone.parent
+runner=androidx.test.runner.AndroidJUnitRunner
+home=$child/es.safephone.child.Home
 adb install child/build/outputs/apk/debug/child-debug.apk
 adb install parent/build/outputs/apk/debug/parent-debug.apk
+adb install child/build/outputs/apk/androidTest/debug/child-debug-androidTest.apk
+adb install parent/build/outputs/apk/androidTest/debug/parent-debug-androidTest.apk
 check_screen() {
     adb shell am start -W -n "$1"
     sleep 3
@@ -10,14 +17,78 @@ check_screen() {
     grep -Fq "$2" screen.xml
     rm screen.xml
 }
-check_screen es.safephone.parent/.Family "Mi familia"
-check_screen es.safephone.child/.Home "Emergencias"
-adb shell dpm set-device-owner es.safephone.child/.Admin
-adb shell am force-stop es.safephone.child
-check_screen es.safephone.child/.Home "Falta vinculación por QR"
-adb shell dumpsys device_policy > policy.txt
-grep -Fq 'es.safephone.child' policy.txt
-echo "Installed both apps, tested start and unpaired owner state"
-adb install child/build/outputs/apk/androidTest/debug/child-debug-androidTest.apk
-adb shell am instrument -w es.safephone.child.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.txt
+check_screen "$parent/.Family" "Mi familia"
+check_screen "$home" "Emergencias"
+adb shell dpm set-device-owner "$child/es.safephone.child.Admin"
+adb shell am force-stop "$child"
+check_screen "$home" "Falta vinculación por QR"
+adb shell pm grant "$child" android.permission.CAMERA
+adb shell am instrument -w -e class es.safephone.child.OwnerTest "$child.test/$runner" | tee instrumentation.txt
 grep -Fq 'OK (1 test)' instrumentation.txt
+
+adult() {
+    local role=$1
+    shift
+    adb shell am instrument -w -e role "$role" "$@" "$parent.test/$runner" > adult.txt
+    grep -Fq 'OK (1 test)' adult.txt || { cat adult.txt >&2; return 1; }
+    adb exec-out run-as "$parent" cat files/reply
+}
+primary=$(adult primary)
+backup=$(adult backup)
+[[ "$primary" == KEY.* && "$backup" == KEY.* && "$primary" != "$backup" ]]
+wait_file() {
+    for i in {1..90}; do
+        if adb shell run-as "$child" cat "files/$1" >/dev/null 2>&1; then return 0; fi
+        kill -0 "$worker" 2>/dev/null || break
+        sleep 1
+    done
+    cat cycle.txt
+    adb logcat -d -t 300 | grep -E 'AndroidRuntime|TestRunner|LockTask' | tail -50 || true
+    exit 1
+}
+sign() {
+    wait_file "$1"
+    local q reply
+    q=$(adb exec-out run-as "$child" cat "files/$1")
+    [[ "$q" =~ ^SP1\.[A-Za-z0-9_-]{43}\.$3\.[A-Za-z0-9_-]{43}$ ]]
+    reply=$(adult "$2" -e expected "$3" -e request "$q")
+    [[ "$reply" == "$q".* ]]
+    printf %s "$reply" | adb shell -T run-as "$child" tee files/stage >/dev/null
+    adb shell run-as "$child" mv files/stage "files/$1.reply"
+    echo "Signed $1 by $2"
+}
+cycle() {
+    adb shell am instrument -w -e class es.safephone.child.Cycle -e phase "$1" -e primary "$primary" -e backup "$backup" "$child.test/$runner" >cycle.txt &
+    worker=$!
+}
+locked() {
+    adb shell dumpsys activity activities > state.txt
+    grep -Eq 'mLockTaskModeState=(LOCKED|LOCK_TASK_MODE_LOCKED|1)' state.txt && grep -q "$child" state.txt
+}
+cycle before
+sign activate primary LOCK
+wait_file readyToReboot
+locked || { grep -i locktask state.txt; exit 1; }
+echo "Dialer opened and returned, Android LOCKED"
+boot=$(adb shell cat /proc/sys/kernel/random/boot_id)
+adb reboot
+wait "$worker" || true
+adb wait-for-device
+for i in {1..120}; do
+    if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+    sleep 2
+done
+[[ "$boot" != "$(adb shell cat /proc/sys/kernel/random/boot_id)" ]]
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+for i in {1..40}; do if locked; then break; fi; sleep 2; done
+locked || { grep -Ei 'locktask|mResumedActivity' state.txt; exit 1; }
+echo "Android LOCKED again after reboot before instrumentation"
+cycle after
+sign open primary OPEN
+sign again primary LOCK
+sign recover backup OPEN
+wait "$worker"
+cat cycle.txt
+grep -Fq 'OK (1 test)' cycle.txt
+echo "Recovery verified, restrictions cleared"
