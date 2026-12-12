@@ -27,6 +27,8 @@ Instalar ambos APK en un emulador desechable y abrir las dos apps. La aplicació
 
 ## Alta controlada del laboratorio
 
+**Condición previa.** Android Enterprise exige la aprobación del controlador para instalarlo durante el aprovisionamiento empresarial. SafePhone no tiene aprobación confirmada. Este flujo describe el diseño pendiente de validación. ADB solo prueba el estado sin vincular. Ver [revisión de viabilidad](docs/review-2026-12-12/REVIEW.md).
+
 1. Reservar un terminal de pruebas sin datos y dos móviles de adulto con credencial segura. Comprobar previamente copia restaurable, cuentas Google y OEM, autenticadores, eSIM y acceso de recuperación. No entregar el terminal al menor durante la configuración.
 2. En ambos móviles adultos instalar Familia. En el de reserva elegir «Mostrar mi clave pública». Con el principal leerla mediante «Escanear clave de recuperación». Guardar el segundo dispositivo separado y protegido.
 3. El integrador debe servir el APK infantil exacto en una URL HTTPS directa, sin redirecciones ni credenciales en la URL. Comprobar de forma independiente su hash. Introducir URL y hash en Familia. Dejar servidor vacío para operación local. No hay servidor de descargas incluido.

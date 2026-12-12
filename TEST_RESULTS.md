@@ -49,3 +49,13 @@ Registrar build, parche, operador, apps, resultado observable y recuperación en
 ## Fallos corregidos
 
 Se corrigió la conexión de Gradle al repositorio de dependencias del laboratorio. El intento inicial de usar una API del marcador ausente en el SDK público falló al compilar. Se sustituyó por ACTION_DIAL para que el usuario confirme la llamada. Lint identificó la ausencia del archivo de módulo familiar, una constante de permiso incorrectamente expresada y el permiso USE_BIOMETRIC ausente. Se corrigieron y se repitió el análisis.
+
+## Repetición independiente del 12 de diciembre de 2026
+
+Revisión de entrada 72c677b. Solo se incorporaron documentos y sus hashes. No se modificaron fuentes ni tests. La caché inicial de Gradle no contenía el plugin Android, por lo que falló el primer intento sin red. Se resolvieron las dependencias con el proxy del entorno y se ejecutó clean antes de compilar.
+
+- Compilación local de ambos APK y del APK de instrumentación con 127 tareas ejecutadas, sin reutilizar resultados de tareas anteriores. Lint devolvió cero errores y cinco avisos.
+- Los XML de JUnit de cada módulo registraron 12 pruebas de autorización y 2 de transporte, cero omitidas y cero errores. Se repitieron también por separado mediante JUnitCore con HTTPS local. Python pasó los 5 casos del servidor. Total de casos diferentes en host, 19.
+- Se comprobó el ZIP original. Todos los nombres y los hashes SHA-256 de las entradas descomprimidas coinciden con la nueva compilación, 146 de 146 en Infantil y 145 de 145 en Familia. Las firmas v2 son válidas. Las claves debug son distintas, por lo que los APK completos tienen hashes diferentes. No mezclar versiones ni usar la nueva compilación como actualización de la original.
+- Nueva huella SHA-256 del certificado de laboratorio f744516090f497dee5e5ea3994dc11dd6187882b0f2c27bfc99790d000e60b80. APK infantil ce5c9509c0f37a51e6df370e9c565104709035b00fe24b594769c12f913ebe4f. APK familiar 4584ab52602829ecc8844d42332791f4fb3ea4490f9bb404b87210aae284827d.
+- [Ejecución 8 en GitHub Actions](https://github.com/jbejaran-bit/Android-SafePhone/actions/runs/49030725581). Pasó la prueba de Android 15 en emulador. Se repitieron la apertura de las dos apps, la asignación del rol por ADB, la comprobación de estado sin vincular y el test instrumentado de políticas aisladas. Sin validación de alta QR, llamadas, bloqueo efectivo, reinicio o recuperación en hardware.

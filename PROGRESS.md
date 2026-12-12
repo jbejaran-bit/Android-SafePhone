@@ -19,3 +19,8 @@ En host se obtuvo compilación correcta, 19 casos distintos aprobados, firma v2 
 La obtención del rol por QR, la firma desde Keystore en móviles reales, la llamada de emergencia durante Lock Task y la recuperación posterior a un reinicio siguen sin certificar. El alta requiere un APK servido por HTTPS y su hash. Deben eliminarse esos pasos manuales antes del uso por familias. La recuperación de reserva no revoca la clave extraviada. El servidor de laboratorio no es una infraestructura de producción. Los contenidos integrados en apps autorizadas siguen siendo un riesgo funcional.
 
 Siguiente hito: prueba controlada con Pixel dedicado y dos móviles de adulto, autorización de alojamiento de ensayo, validación de accesibilidad y de retorno al sistema. La publicación depende además de revisión de distribución, privacidad, firma estable y auditoría independiente.
+
+## Segunda revisión de viabilidad
+
+Se han archivado los [informes externos originales y la revisión](docs/review-2026-12-12/REVIEW.md) sin sustituir el historial. Confirmadas la compilación limpia y las 19 pruebas de host. Sin cambios funcionales. El siguiente paso prioritario es consultar la elegibilidad para el alta por QR. La consulta en inglés está preparada y no se ha enviado. El cable solo permite ensayar el estado sin vincular de esta versión. Por sí solo no permite activar y recuperar el modo restringido. No se ha restablecido ningún equipo.
+La [ejecución 8](https://github.com/jbejaran-bit/Android-SafePhone/actions/runs/49030725581) reprodujo también la prueba en emulador Android 15.
