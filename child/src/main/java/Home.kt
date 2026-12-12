@@ -84,7 +84,7 @@ class Home : Screen() {
                 if(!active) {
                     Text("Sin restricciones · solo pruebas")
                     checks.forEach { Text(it) }
-                    if(policy.ready && checkSelfPermission(android.Manifest.permission.CAMERA)!=0)
+                    if(policy.ready && checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                         OutlinedButton(onClick={camera.launch(android.Manifest.permission.CAMERA)}) { Text("Permitir lectura de QR") }
                     if(checks.isEmpty() && policy.ready) {
                         Text("Antes de activar, verifica llamadas, marcador de emergencia sin llamar, accesibilidad y cámara para leer QR. Se desactivará la depuración USB.")

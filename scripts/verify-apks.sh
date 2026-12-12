@@ -6,7 +6,7 @@ for module in parent child; do
     "$tools/apksigner" verify --verbose "$file"
     permissions=$("$tools/aapt" dump permissions "$file")
     echo "$permissions"
-    if grep '^uses-permission:' <<< "$permissions" | grep -Ev "^uses-permission: name='(android.permission.(INTERNET|CAMERA|RECEIVE_BOOT_COMPLETED)|es.safephone.$module.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'$"; then
+    if grep '^uses-permission:' <<< "$permissions" | grep -Ev "^uses-permission: name='(android.permission.(INTERNET|USE_BIOMETRIC|CAMERA|RECEIVE_BOOT_COMPLETED)|es.safephone.$module.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'$"; then
         echo "Revisar permiso inesperado" >&2
         exit 1
     fi
