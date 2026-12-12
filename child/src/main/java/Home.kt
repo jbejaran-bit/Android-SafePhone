@@ -1,0 +1,104 @@
+package es.safephone.child
+
+import android.os.*
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import es.safephone.*
+
+class Home : Screen() {
+    private val policy by lazy { Policy(this) }
+    private var pending by mutableStateOf<Pending?>(null)
+    private var active by mutableStateOf(false)
+    private var checks by mutableStateOf(emptyList<String>())
+    private var apps by mutableStateOf(emptyMap<String,String?>())
+    private var tested by mutableStateOf(false)
+
+    private fun begin() {
+        val q=Wire.challenge(policy.id,if(policy.locked) "OPEN" else "LOCK")
+        pending=Pending(q,policy.keys,SystemClock.elapsedRealtime())
+        qr=q
+        notice="Pide autorización a un adulto. El código caduca en dos minutos."
+        if(policy.server.isNotEmpty()) exchange(policy.server,policy.id,"request",q) {
+            if(pending?.request==q) notice="Solicitud enviada. Espera la firma del adulto."
+        }
+    }
+    private fun receive(s:String) {
+        val p=pending ?: return
+        if(!p.accept(s,SystemClock.elapsedRealtime())) {
+            notice="Firma incorrecta o caducada. Solicita otra autorización."
+            return
+        }
+        pending=null
+        qr=""
+        val lock=Wire.checkRequest(p.request)=="LOCK"
+        check(lock!=policy.locked)
+        policy.change(this,lock)
+        active=policy.locked
+        tested=false
+        notice=if(active) "Modo básico activo" else "Restricciones retiradas. La administración sigue instalada."
+    }
+    override fun onResume() {
+        super.onResume()
+        active=policy.locked
+        runCatching {
+            apps=policy.apps()
+            checks=policy.issues()
+            if(active) {
+                policy.enforce()
+                policy.enter(this)
+                if(pending==null) notice="Modo básico activo"
+            }
+        }.onFailure { notice="No se pudo confirmar la protección. Contacta con el adulto." }
+    }
+    override fun onCreate(state:Bundle?) {
+        super.onCreate(state)
+        setContent {
+            Page("Mi teléfono") {
+                Button(onClick={
+                    runCatching { startActivity(policy.emergency()) }.onFailure {
+                        notice="No se ha abierto el marcador. Usa la opción de emergencia del sistema."
+                    }
+                },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFA72B31))) {
+                    Text("Emergencias")
+                }
+                apps.entries.chunked(2).forEach { row ->
+                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        row.forEach { (name,pkg) ->
+                            FilledTonalButton(enabled=pkg!=null,modifier=Modifier.weight(1f).heightIn(min=76.dp),onClick={
+                                attempt { startActivity(checkNotNull(packageManager.getLaunchIntentForPackage(pkg!!))) }
+                            }) { Text(name) }
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Text("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
+                if(!active) {
+                    Text("Sin restricciones · solo pruebas")
+                    checks.forEach { Text(it) }
+                    if(checks.isEmpty() && policy.ready) {
+                        Text("Antes de activar, verifica llamadas, marcador de emergencia sin llamar, accesibilidad y cámara para leer QR. Se desactivará la depuración USB.")
+                        FilterChip(tested,{tested=!tested},{Text("He realizado las comprobaciones")})
+                    }
+                }
+                if(policy.ready) {
+                    Text("Familia · "+policy.id.take(10))
+                    OutlinedButton(enabled=active || (tested && checks.isEmpty()),onClick={attempt { begin() }}) {
+                        Text(if(active) "Solicitar desbloqueo" else "Solicitar activación")
+                    }
+                    if(pending!=null) {
+                        Button(onClick={scan { receive(it) }}) { Text("Leer firma del adulto") }
+                        if(policy.server.isNotEmpty()) OutlinedButton(onClick={
+                            exchange(policy.server,policy.id,"answer"){ receive(it) }
+                        }) { Text("Comprobar respuesta remota") }
+                        TextButton(onClick={pending=null; qr="";notice=""}) { Text("Cancelar solicitud") }
+                    }
+                }
+            }
+        }
+    }
+}
