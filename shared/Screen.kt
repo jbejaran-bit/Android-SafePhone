@@ -38,7 +38,7 @@ abstract class Screen : ComponentActivity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
-    @Composable fun Page(title: String, body: @Composable ColumnScope.()->Unit) {
+    @Composable fun Page(title: String, top: @Composable ()->Unit = {}, body: @Composable ColumnScope.()->Unit) {
         MaterialTheme(colorScheme = lightColorScheme(primary=Color(0xFF006B60),
             secondaryContainer=Color(0xFFD8EDE7),background=Color(0xFFF4F8F7))) {
             Surface(Modifier.fillMaxSize()) {
@@ -47,6 +47,7 @@ abstract class Screen : ComponentActivity() {
                     Text("SAFE PHONE   /   LAB", color=MaterialTheme.colorScheme.primary,
                         style=MaterialTheme.typography.labelLarge)
                     Text(title, style=MaterialTheme.typography.headlineLarge)
+                    top()
                     if (notice.isNotBlank()) Text(notice, color=Color(0xFF71441C))
                     if (qr.isNotEmpty()) {
                         val picture = remember(qr) {

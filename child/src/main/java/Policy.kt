@@ -84,8 +84,15 @@ class Policy(private val c:Context) {
             "Calculadora" to listOf("com.google.android.calculator","com.sec.android.app.popupcalculator","com.miui.calculator","com.android.calculator2")
         ).mapValues { (_,choices)->choices.firstOrNull { trusted(it) && pm.getLaunchIntentForPackage(it)!=null } }
     }
-    fun emergency()=telecom.createLaunchEmergencyDialerIntent(null)
-    private fun emergencyPackage()=emergency().resolveActivity(pm)?.packageName?.takeIf { system(it) }
+    fun emergency(): Intent {
+        val dialer=checkNotNull(telecom.defaultDialerPackage)
+        check(system(dialer))
+        val supported=c.getSystemService(android.telephony.TelephonyManager::class.java)?.isEmergencyNumber("112")==true
+        return Intent(Intent.ACTION_DIAL,android.net.Uri.parse(if(supported) "tel:112" else "tel:")).setPackage(dialer)
+    }
+    private fun emergencyPackage()=runCatching {
+        emergency().resolveActivity(pm)?.packageName?.takeIf { system(it) }
+    }.getOrNull()
     fun issues():List<String> = buildList {
         if(!owner) add("Falta Device Owner")
         if(!ready) add("Falta vinculación por QR")

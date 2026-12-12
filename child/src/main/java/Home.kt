@@ -58,7 +58,7 @@ class Home : Screen() {
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         setContent {
-            Page("Mi teléfono") {
+            Page("Mi teléfono", top = {
                 Button(onClick={
                     runCatching { startActivity(policy.emergency()) }.onFailure {
                         notice="No se ha abierto el marcador. Usa la opción de emergencia del sistema."
@@ -66,6 +66,7 @@ class Home : Screen() {
                 },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFA72B31))) {
                     Text("Emergencias")
                 }
+            }) {
                 apps.entries.chunked(2).forEach { row ->
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         row.forEach { (name,pkg) ->
