@@ -43,6 +43,7 @@ wait_file() {
         sleep 1
     done
     cat cycle.txt
+    adb shell dumpsys activity activities | grep -Ei "locktask|mResumedActivity|topResumedActivity" | tail -12 || true
     adb logcat -d -t 300 | grep -E 'AndroidRuntime|TestRunner|LockTask' | tail -50 || true
     exit 1
 }

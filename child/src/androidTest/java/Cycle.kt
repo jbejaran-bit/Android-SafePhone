@@ -67,8 +67,17 @@ class Cycle {
             }
             until("dialer $dialer") { test.uiAutomation.rootInActiveWindow?.packageName?.toString()==dialer }
             mode(true)
-            test.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
-            until("back home") { home.hasWindowFocus() }
+            // HOME can create a new Home instance. Check the visible package, not the old window.
+            val ui=test.uiAutomation
+            fun returned()=ui.rootInActiveWindow?.packageName?.toString()==ctx.packageName
+            repeat(3) {
+                if(!returned()) {
+                    ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    SystemClock.sleep(900)
+                }
+            }
+            if(!returned()) ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+            until("back home") { returned() }
             mode(true)
             dir.resolve("readyToReboot").writeText("LOCKED")
             // Reboot with a live locked task. The host checks Android state before restarting instrumentation.
