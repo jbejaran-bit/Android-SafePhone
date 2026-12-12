@@ -21,6 +21,25 @@ class Home : Screen() {
     private var apps by mutableStateOf(emptyMap<String,String?>())
     private var tested by mutableStateOf(false)
 
+    private var transition=0
+    private fun observeLock(initial:Boolean) {
+        val token=++transition
+        val deadline=SystemClock.elapsedRealtime()+8000L
+        fun verify() {
+            if(isDestroyed || token!=transition || !policy.locked) return
+            if(policy.confirmed()) {
+                if(pending==null) notice="Modo básico activo"
+            } else if(SystemClock.elapsedRealtime()<deadline) {
+                window.decorView.postDelayed({ verify() },100)
+            } else {
+                if(initial) runCatching { policy.rollbackUnconfirmed(this) }
+                active=policy.locked
+                notice=if(active) "No se pudo confirmar la protección. Solicita desbloqueo." else "Android no confirmó el bloqueo. Se retiraron las restricciones."
+            }
+        }
+        notice="Verificando el bloqueo…"
+        verify()
+    }
     internal fun begin() {
         val q=Wire.challenge(policy.id,if(policy.locked) "OPEN" else "LOCK")
         pending=Pending(q,policy.keys,SystemClock.elapsedRealtime())
@@ -43,7 +62,8 @@ class Home : Screen() {
         policy.change(this,lock)
         active=policy.locked
         tested=false
-        notice=if(active) "Modo básico activo" else "Restricciones retiradas. La administración sigue instalada."
+        if(active) observeLock(true)
+        else notice="Restricciones retiradas. La administración sigue instalada."
     }
     override fun onResume() {
         super.onResume()
@@ -54,7 +74,7 @@ class Home : Screen() {
             if(active) {
                 policy.enforce()
                 policy.enter(this)
-                if(pending==null) notice="Modo básico activo"
+                if(pending==null) observeLock(false)
             }
         }.onFailure { notice="No se pudo confirmar la protección. Contacta con el adulto." }
     }

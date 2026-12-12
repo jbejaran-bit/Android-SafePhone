@@ -136,7 +136,13 @@ class Policy(private val c:Context) {
         check(locked && d.isLockTaskPermitted(c.packageName))
         val am=c.getSystemService(ActivityManager::class.java)!!
         if(am.lockTaskModeState==ActivityManager.LOCK_TASK_MODE_NONE) activity.startLockTask()
-        check(am.lockTaskModeState==ActivityManager.LOCK_TASK_MODE_LOCKED)
+        // The system posts the transition asynchronously. Home observes the result.
+    }
+    fun confirmed() = locked && c.getSystemService(ActivityManager::class.java)!!
+        .lockTaskModeState==ActivityManager.LOCK_TASK_MODE_LOCKED
+
+    fun rollbackUnconfirmed(activity:Activity) {
+        if(locked && !confirmed()) restore(activity)
     }
     fun change(activity:Activity,lock:Boolean) {
         check(ready)

@@ -68,7 +68,7 @@ locked() {
 cycle before
 sign activate primary LOCK
 wait_file readyToReboot
-locked || { grep -i locktask state.txt; exit 1; }
+locked || { grep -Ei "locktask|mResumedActivity" state.txt; exit 1; }
 echo "Dialer opened and returned, Android LOCKED"
 boot=$(adb shell cat /proc/sys/kernel/random/boot_id)
 adb reboot
