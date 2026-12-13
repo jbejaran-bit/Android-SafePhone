@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "easy/**", ".github/workflows/easy.yml", ".github/workflows/android.yml"]
   pull_request:
   workflow_dispatch:
 permissions:

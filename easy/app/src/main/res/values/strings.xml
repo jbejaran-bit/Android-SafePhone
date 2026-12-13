@@ -1,0 +1,3 @@
+<resources>
+    <string name="service_info">Si activas el modo infantil, SafePhone detecta qué aplicación se abre y vuelve a Inicio si no está permitida. No consulta textos ni guarda un historial. Puedes desactivar el servicio aquí.</string>
+</resources>
