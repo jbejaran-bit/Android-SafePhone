@@ -82,7 +82,10 @@ class Flow {
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         click("Acceso familiar")
         click("He olvidado el PIN")
+        waitFor("recovery form") { nodes().any { it.text?.toString()=="Recuperar" } }
+        SystemClock.sleep(600)
         input(0,recovery)
+
         click("Recuperar")
         waitFor("filter disabled") { !access.enabled }
         waitFor("admin removed") { !admin.active }
