@@ -26,6 +26,7 @@ check_filter() {
 sleep 12
 echo "PRE_REBOOT $pkg"
 check_filter
+for cycle in 1 2; do
 old=$(adb shell cat /proc/sys/kernel/random/boot_id)
 adb reboot
 adb wait-for-device
@@ -37,8 +38,11 @@ done
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 sleep 10
-echo POST_REBOOT
+echo POST_REBOOT_"$cycle"
+adb shell dumpsys window policy | grep -Ei 'keyguard|showing=|occluded=' | head -15 || true
+foreground
 check_filter
+done
 for panel in expand-notifications expand-settings; do
     adb shell cmd statusbar "$panel"
     sleep 2
@@ -75,6 +79,7 @@ for action in ACCESSIBILITY_SETTINGS HOME_SETTINGS APPLICATION_DETAILS_SETTINGS;
 done
 
 echo WEB_PROBE
+adb logcat -c
 adb shell am start -a android.intent.action.VIEW -d https://example.org -p es.safephone.easy.test
 sleep 4
 foreground
@@ -98,5 +103,7 @@ PY
 sleep 5
 echo NOTIFICATION_RESULT
 foreground
-adb logcat -d -s SafePhoneProbe
+adb logcat -d -s SafePhoneProbe | tee probe.txt
+grep -q qa.CLICK probe.txt
+foreground | grep -Fq 'es.safephone.easy/' || fail=1
 exit "$fail"
