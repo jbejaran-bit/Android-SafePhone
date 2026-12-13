@@ -13,7 +13,7 @@ class Flow {
     private val ctx=inst.targetContext
     private val ui by lazy { inst.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) }
     private fun waitFor(label:String,ok:()->Boolean) {
-        repeat(75) {
+        repeat(300) {
             if(ok()) return
             SystemClock.sleep(200)
         }
@@ -33,7 +33,7 @@ class Flow {
         waitFor(label) {
             var n=nodes().firstOrNull { it.text?.toString()==label }
             while(n!=null && !n.isClickable) n=n.parent
-            n?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true
+            n?.isEnabled==true && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true
         }
     }
     private fun input(index:Int,value:String) {
@@ -43,7 +43,10 @@ class Flow {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value)
                 })==true
         }
-        SystemClock.sleep(400)
+        SystemClock.sleep(600)
+        waitFor("filled field $index") {
+            nodes().filter { it.isEditable }.getOrNull(index)?.text?.length==value.length
+        }
     }
     @Test fun filterAndExit() {
         check(ctx.ownsHome())
@@ -56,6 +59,7 @@ class Flow {
             recovery.isNotEmpty()
         }
         click("Ya la he guardado")
+        SystemClock.sleep(1200)
         input(0,"450316")
         input(1,"450316")
         click("Guardar PIN")
