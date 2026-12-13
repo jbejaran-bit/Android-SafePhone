@@ -1,7 +1,7 @@
-# SafePhone Fácil · 13 de diciembre de 2026
+# SafePhone Fácil · 0.3.1-lab
 
-La rama easy contiene la aplicación independiente en la carpeta easy. Los módulos child y parent pertenecen al prototipo anterior, no se distribuyen con esta app. No hay Device Owner, instalación por cable, emparejamiento, servidor ni cuenta. La versión avanzada permanece en main. No usar sus APK para este ensayo.
+Implementados PIN familiar en rutas internas, administrador opcional sin políticas destructivas, clave local de recuperación de un uso y filtro por paquete visible. El sistema decide si reconecta Accesibilidad. Se preserva el acceso a servicios y ajustes de Android. No existe autorización remota en esta variante.
 
-La [primera ejecución](https://github.com/jbejaran-bit/Android-SafePhone/actions/runs/49097332131) detectó el botón de salida fuera de la zona visible. Se movió arriba. La [repetición con a7ffbf1](https://github.com/jbejaran-bit/Android-SafePhone/actions/runs/49097901783) terminó correctamente. Se entregó APK debug de laboratorio. No se ha publicado ni enviado a Google. Falta prueba en hardware y de la instalación manual, incluidos permisos restringidos.
+[Resultados y fallos anteriores](TEST_RESULTS.md). La última ejecución superó dos reinicios y recuperación en emulador Android 15. Ningún teléfono físico. No distribuir como bloqueo garantizado.
 
-Véanse [resultados](TEST_RESULTS.md) e [instrucciones](README.md).
+Pendientes críticos: validar instalación manual y salida en dispositivo secundario, recuperación tras arranque en frío, modo seguro, gestos y pantalla dividida, enlaces y notificaciones reales, marcador del fabricante, Pixel, Samsung y Xiaomi. Preparar firma estable antes de cualquier distribución. No llamar al 112 para probar.
