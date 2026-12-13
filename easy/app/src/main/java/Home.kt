@@ -39,11 +39,18 @@ class Home:ComponentActivity() {
     private var chosen by mutableStateOf(false)
     private var configured by mutableStateOf(false)
     private var enabled by mutableStateOf(false)
+    private val admin by lazy { Administration(this) }
+    private var adminOn by mutableStateOf(false)
+    private var setupUntil=0L
+    private var setupOpen by mutableStateOf(false)
+    private var target by mutableStateOf("")
     private var unlock by mutableStateOf(false)
     private var catalog by mutableStateOf<Catalog?>(null)
     private val request=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
 
     private fun refresh() {
+        adminOn=admin.active
+        setupOpen=android.os.SystemClock.elapsedRealtime()<setupUntil && !access.enabled
         chosen=ownsHome()
         configured=access.configured
         enabled=access.enabled
@@ -62,7 +69,33 @@ class Home:ComponentActivity() {
         else open(Intent(Settings.ACTION_HOME_SETTINGS))
     }
     override fun onResume() { super.onResume(); refresh() }
-    override fun onStop() { unlock=false; super.onStop() }
+    override fun onStop() { unlock=false; target=""; super.onStop() }
+
+    private fun ask(action:String) { target=action; unlock=true }
+
+    private fun finishAccess(action:String,recovery:Boolean) {
+        if(recovery || action=="off") {
+            if(!(if(recovery) access.reset() else access.enable(false))) {
+                Toast.makeText(this,"No se pudo guardar la salida. Usa los ajustes de Android.",Toast.LENGTH_LONG).show()
+                return
+            }
+            setupUntil=0
+            Guard.stop()
+            runCatching { admin.release() }.onFailure {
+                Toast.makeText(this,"Retira el administrador desde Ajustes de Android.",Toast.LENGTH_LONG).show()
+            }
+        }
+        unlock=false
+        target=""
+        if(action=="setup" && !recovery) setupUntil=android.os.SystemClock.elapsedRealtime()+180000
+        refresh()
+        when {
+            recovery || action=="off" || action=="home" -> open(Intent(Settings.ACTION_HOME_SETTINGS))
+            action=="access" -> open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            action=="details" -> open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+packageName)))
+            action=="admin" -> open(admin.request())
+        }
+    }
 
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
@@ -85,6 +118,12 @@ class Home:ComponentActivity() {
                                 when {
                                     unlock -> Pin(false)
                                     active -> Dashboard()
+                                    configured && !setupOpen -> {
+                                        Title("ACCESO FAMILIAR","Filtro inactivo")
+                                        Text("Hace falta revisar Inicio o Accesibilidad. Android conserva el control de estos permisos.")
+                                        if(!enabled) Action("Configurar con PIN") { ask("setup") }
+                                        Action("Acceso familiar") { ask("off") }
+                                    }
                                     else -> Setup()
                                 }
                             }
@@ -117,7 +156,9 @@ class Home:ComponentActivity() {
             else -> {
                 Title("PASO 3 DE 3","Activa el filtro")
                 Text("Con Accesibilidad, SafePhone detecta qué aplicación se abre y vuelve a Inicio si no está permitida. No lee mensajes ni fotos, no guarda el historial y no envía datos.")
-                Text("Los ajustes del sistema siguen disponibles. El filtro puede desactivarse desde Android y no controla el contenido dentro de WhatsApp.")
+                Text("Los ajustes del sistema siguen disponibles. El filtro no controla el contenido dentro de WhatsApp.")
+                if(adminOn) Text("Administrador activo · opcional")
+                else OutlinedButton(onClick={open(admin.request())}) { Text("Añadir administrador opcional") }
                 if(!Guard.connected.value) {
                     Text("En Accesibilidad busca SafePhone en las aplicaciones instaladas, activa el servicio y vuelve aquí. Si Android lo restringe, no estará activo.")
                     Action("Acepto y abro Accesibilidad") { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -125,7 +166,7 @@ class Home:ComponentActivity() {
                     val missing=catalog?.apps?.filterValues { it==null }?.keys.orEmpty()
                     if(missing.isNotEmpty()) Text("Sin detectar en este móvil · "+missing.joinToString())
                     Action("Activar modo infantil") {
-                        access.enable(true)
+                        setupUntil=0; access.enable(true)
                         refresh()
                     }
                 }
@@ -133,53 +174,87 @@ class Home:ComponentActivity() {
         }
         if(configured) {
             if(enabled) Text("Filtro inactivo · revisa la configuración")
-            TextButton(onClick={unlock=true}) { Text("Desactivar con PIN") }
+            TextButton(onClick={ask("off")}) { Text("Desactivar con PIN") }
         }
-        TextButton(onClick={open(Intent(Settings.ACTION_HOME_SETTINGS))}) { Text("Volver a mi inicio anterior") }
+        if(configured) TextButton(onClick={ask("home")}) { Text("Cambiar inicio con PIN") }
     }
 
     @Composable private fun Pin(create:Boolean) {
+        var recovery by remember { mutableStateOf(false) }
+        val code=remember { if(create) Rules.newCode() else "" }
+        var written by remember { mutableStateOf(false) }
+        if(create && !written) {
+            Title("SOLO PARA EL ADULTO","Guarda esta clave")
+            Text("Apúntala fuera de este móvil. Si olvidas el PIN, estas 12 cifras desactivarán el filtro y borrarán el PIN familiar. No podremos volver a mostrártelas.")
+            Text(code.chunked(4).joinToString(" "),fontSize=28.sp,fontWeight=FontWeight.Bold)
+            Action("Ya la he guardado") { written=true }
+            return
+        }
+        val length=if(recovery) 12 else 6
         var pin by remember { mutableStateOf("") }
         var confirmation by remember { mutableStateOf("") }
         var error by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
         val scope=rememberCoroutineScope()
         BackHandler(!create) { if(!busy) unlock=false }
-        Title(if(create) "PASO 1 DE 3" else "ACCESO FAMILIAR",if(create) "Crea tu PIN familiar" else "Desactivar el filtro")
-        Text(if(create) "Elige seis cifras que solo conozca el adulto. Este PIN protege la salida desde SafePhone." else "Introduce el PIN del adulto para detener SafePhone. Después puedes elegir tu pantalla de inicio habitual.")
+        val purpose=when {
+            recovery -> "Recuperar y desactivar"
+            create -> "Crea tu PIN familiar"
+            target=="off" -> "Desactivar el filtro"
+            else -> "Autorizar ajustes"
+        }
+        Title(if(create) "PASO 1 DE 3" else "ACCESO FAMILIAR",purpose)
+        Text(when {
+            recovery -> "Escribe la clave de 12 cifras. Se retirará el administrador y se borrará el PIN de SafePhone."
+            create -> "Elige seis cifras que solo conozca el adulto."
+            else -> "Introduce el PIN del adulto para continuar."
+        })
         @Composable fun field(label:String,value:String,change:(String)->Unit) {
-            OutlinedTextField(value,{ if(it.length<=6 && it.all { c -> c in '0'..'9' }) change(it) },
+            OutlinedTextField(value,{ if(it.length<=length && it.all { c -> c in '0'..'9' }) change(it) },
                 label={Text(label)},singleLine=true,enabled=!busy,modifier=Modifier.fillMaxWidth(),
                 keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),
                 visualTransformation=PasswordVisualTransformation())
         }
-        field("PIN de 6 cifras",pin) { pin=it }
+        field(if(recovery) "Clave de recuperación" else "PIN de 6 cifras",pin) { pin=it }
         if(create) field("Repite el PIN",confirmation) { confirmation=it }
         if(error.isNotEmpty()) Text(error,color=Color(0xFFA22230))
-        Action(if(create) "Guardar PIN" else "Desactivar",!busy && pin.length==6 && (!create || confirmation.length==6)) {
+        Action(when {
+            create -> "Guardar PIN"
+            recovery -> "Recuperar"
+            target=="off" -> "Desactivar"
+            else -> "Continuar"
+        },!busy && pin.length==length && (!create || confirmation.length==6)) {
             if(create && pin!=confirmation) { error="Los dos PIN deben coincidir."; return@Action }
             if(access.remaining>0) { error="Espera un minuto antes de intentarlo otra vez."; return@Action }
             val input=pin
             busy=true
             scope.launch {
                 val ok=withContext(Dispatchers.Default) {
-                    runCatching { if(create) { access.create(input); true } else access.verify(input) }.getOrDefault(false)
+                    runCatching { if(create) { access.create(input,code); true } else access.verify(input,recovery) }.getOrDefault(false)
                 }
                 pin=""; confirmation=""; busy=false
                 if(ok) {
-                    if(!create) {
-                        access.enable(false)
-                        Guard.stop()
-                        unlock=false
-                        open(Intent(Settings.ACTION_HOME_SETTINGS))
-                    }
-                    refresh()
+                    if(create) {
+                        setupUntil=android.os.SystemClock.elapsedRealtime()+180000
+                        refresh()
+                    } else finishAccess(target,recovery)
                 } else error=when {
                     create -> "No se pudo guardar el PIN."
                     access.remaining>0 -> "Demasiados intentos. Espera un minuto."
+                    recovery -> "Clave incorrecta."
                     else -> "PIN incorrecto. Inténtalo de nuevo."
                 }
             }
+        }
+        if(!create && access.recoverable) TextButton(enabled=!busy,onClick={
+            pin=""; error=""; recovery=!recovery
+        }) { Text(if(recovery) "Volver al PIN" else "He olvidado el PIN") }
+        if(!create && !recovery && target=="off") {
+            Text("Otros accesos con PIN")
+            TextButton(enabled=!busy,onClick={pin=""; ask("access")}) { Text("Accesibilidad") }
+            TextButton(enabled=!busy,onClick={pin=""; ask("home")}) { Text("Pantalla de inicio") }
+            TextButton(enabled=!busy,onClick={pin=""; ask("details")}) { Text("Cierre o desinstalación") }
+            if(!adminOn) TextButton(enabled=!busy,onClick={pin=""; ask("admin")}) { Text("Añadir administrador") }
         }
         if(!create) TextButton(onClick={unlock=false},enabled=!busy) { Text("Cancelar") }
     }
@@ -188,7 +263,7 @@ class Home:ComponentActivity() {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.SpaceBetween) {
             Text("Filtro activo",color=forest,fontWeight=FontWeight.Bold)
-            OutlinedButton(onClick={unlock=true}) { Text("Acceso familiar") }
+            OutlinedButton(onClick={ask("off")}) { Text("Acceso familiar") }
         }
         val packages=catalog?.apps ?: return
         packages.entries.chunked(2).forEach { row ->

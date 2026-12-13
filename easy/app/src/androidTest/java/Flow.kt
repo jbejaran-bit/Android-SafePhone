@@ -17,7 +17,7 @@ class Flow {
             if(ok()) return
             SystemClock.sleep(200)
         }
-        error("Timeout $label, foreground="+ui.rootInActiveWindow?.packageName+" nodes="+nodes().mapNotNull{it.text}.take(15))
+        error("Timeout $label, foreground="+ui.rootInActiveWindow?.packageName+" visibleNodes="+nodes().size)
     }
     private fun nodes():List<AccessibilityNodeInfo> {
         val results=mutableListOf<AccessibilityNodeInfo>()
@@ -50,11 +50,20 @@ class Flow {
         check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
         val access=Access(ctx)
         inst.startActivitySync(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        var recovery=""
+        waitFor("recovery key") {
+            recovery=nodes().mapNotNull { it.text?.toString()?.replace(" ","") }.firstOrNull { Rules.recoveryOk(it) }.orEmpty()
+            recovery.isNotEmpty()
+        }
+        click("Ya la he guardado")
         input(0,"450316")
         input(1,"450316")
         click("Guardar PIN")
         waitFor("PIN saved") { access.configured }
         check(!access.verify("000000"))
+        check(!access.verify("450316",true))
+        val admin=Administration(ctx)
+        check(admin.active)
         ui.executeShellCommand("settings put secure enabled_accessibility_services es.safephone.easy/es.safephone.easy.Guard").close()
         waitFor("service connected") { Guard.connected.value }
         click("Activar modo infantil")
@@ -72,14 +81,22 @@ class Flow {
         waitFor("dialer") { ui.rootInActiveWindow?.packageName==catalog.dialer }
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         click("Acceso familiar")
-        input(0,"450316")
-        click("Desactivar")
+        click("He olvidado el PIN")
+        input(0,recovery)
+        click("Recuperar")
         waitFor("filter disabled") { !access.enabled }
+        waitFor("admin removed") { !admin.active }
+        check(!access.configured && !access.recoverable && !access.verify(recovery,true))
         waitFor("service disconnected") { !Guard.connected.value }
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         SystemClock.sleep(1000)
         launch()
         waitFor("allowed after exit") { ui.rootInActiveWindow?.packageName==pkg }
-        android.util.Log.i("SafePhoneTest","Filter checked before and after exit for $pkg")
+        android.util.Log.i("SafePhoneTest","Recovery, admin release and deactivation confirmed")
+        // Test-only fixture for host reboot checks after the UI recovery test.
+        access.create("450316",Rules.newCode())
+        check(access.verify("450316"))
+        check(access.enable(true))
+        ctx.filesDir.resolve("fixture").writeText(pkg)
     }
 }

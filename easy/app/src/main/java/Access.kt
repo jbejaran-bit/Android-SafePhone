@@ -22,17 +22,23 @@ class Access(c:Context) {
     val enabled get()=data.getBoolean("on",false)
     val remaining get()=(data.getLong("retry",0)-System.currentTimeMillis()).coerceIn(0,60000)
     fun enable(on:Boolean) = data.edit().putBoolean("on",on && configured).commit()
-    fun create(pin:String) {
+    val recoverable get()=data.contains("recoveryDigest")
+    fun reset() = data.edit().clear().commit()
+    fun create(pin:String,code:String) {
         check(!configured)
         val salt=ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val salt2=ByteArray(16).also { SecureRandom().nextBytes(it) }
         val encoder=Base64.getEncoder()
         check(data.edit().putString("salt",encoder.encodeToString(salt))
+            .putString("recoverySalt",encoder.encodeToString(salt2))
+            .putString("recoveryDigest",encoder.encodeToString(Rules.derive(code,salt2,true)))
             .putString("digest",encoder.encodeToString(Rules.derive(pin,salt))).commit())
     }
-    fun verify(pin:String):Boolean {
+    fun verify(pin:String,recovery:Boolean=false):Boolean {
         if(!configured || remaining>0) return false
         fun bytes(name:String)=Base64.getDecoder().decode(data.getString(name,null)!!)
-        val ok=Rules.matches(pin,bytes("salt"),bytes("digest"))
+        val ok=if(recovery) recoverable && Rules.matches(pin,bytes("recoverySalt"),bytes("recoveryDigest"),true)
+            else Rules.matches(pin,bytes("salt"),bytes("digest"))
         val count=if(ok) 0 else data.getInt("fails",0)+1
         check(data.edit().putInt("fails",count%5)
             .putLong("retry",if(count>=5) System.currentTimeMillis()+60000 else 0L).commit())
@@ -70,11 +76,16 @@ class Catalog(private val c:Context) {
     val free=apps.values.filterNotNull().toSet()+listOfNotNull(c.packageName,phone?.systemDialerPackage,
         Intent(Settings.ACTION_SETTINGS).resolveActivity(pm)?.packageName,
         "android","com.android.systemui","com.android.settings","com.android.phone","com.android.server.telecom",
-        "com.android.emergency","com.google.android.apps.safetyhub","com.samsung.android.incallui",
+        "com.android.emergency","com.android.cellbroadcastreceiver","com.google.android.cellbroadcastreceiver","com.google.android.apps.safetyhub","com.samsung.android.incallui",
         "com.android.incallui","com.android.permissioncontroller","com.google.android.permissioncontroller")
     fun visible()=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
         .map { it.activityInfo.packageName }.toSet()
-    fun emergency()=Intent(Intent.ACTION_DIAL,Uri.parse("tel:112"))
+    fun emergency():Intent {
+        val intent=Intent(Intent.ACTION_DIAL,Uri.parse("tel:112"))
+        val native=phone?.systemDialerPackage
+        if(native!=null && intent.setPackage(native).resolveActivity(pm)==null) intent.setPackage(null)
+        return intent
+    }
 }
 
 class Guard:AccessibilityService() {
@@ -88,6 +99,9 @@ class Guard:AccessibilityService() {
     private var visible=emptySet<String>()
     private var free=emptySet<String>()
     private var last=0L
+    private var lastTarget:String?=null
+    private val telecom by lazy { getSystemService(TelecomManager::class.java) }
+    private val keyguard by lazy { getSystemService(android.app.KeyguardManager::class.java) }
     private var loaded=0L
     private fun reload() {
         val apps=Catalog(this)
@@ -105,9 +119,16 @@ class Guard:AccessibilityService() {
         val pkg=event.packageName?.toString() ?: return
         val now=SystemClock.elapsedRealtime()
         if(now-loaded>15000 || (pkg !in free && pkg !in visible)) reload()
-        if(pkg in free || pkg !in visible || now-last<300) return
+        // Do not redirect lock-screen surfaces, the current dialer or emergency components.
+        if(pkg in free || pkg !in visible || keyguard?.isKeyguardLocked==true ||
+            pkg==telecom?.defaultDialerPackage || pkg==telecom?.systemDialerPackage) {
+            lastTarget=null
+            return
+        }
+        if(pkg==lastTarget && now-last<250) return
         if(Rules.redirect(pkg,true,ownsHome(),visible,free)) {
             last=now
+            lastTarget=pkg
             performGlobalAction(GLOBAL_ACTION_HOME)
         }
     }

@@ -25,4 +25,19 @@ class RulesTest {
         assertFalse(Rules.matches("123456",salt,digest))
         assertFalse(Rules.matches("124590",ByteArray(16),digest))
     }
+
+    @Test fun codeFormat() {
+        val codes=List(16) { Rules.newCode() }
+        assertTrue(codes.all { Rules.recoveryOk(it) })
+        assertEquals(16,codes.distinct().size)
+    }
+    @Test fun codeNotPin() {
+        val salt=ByteArray(16)
+        val code=Rules.newCode()
+        val hash=Rules.derive(code,salt,true)
+        assertTrue(Rules.matches(code,salt,hash,true))
+        assertFalse(Rules.matches(code,salt,hash))
+        assertFalse(Rules.matches("000000",salt,hash,true))
+        assertFalse(Rules.matches(code.drop(1),salt,hash,true))
+    }
 }
