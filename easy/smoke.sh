@@ -11,14 +11,19 @@ pkg=$(adb exec-out run-as es.safephone.easy cat files/fixture)
 [[ "$pkg" =~ ^com\.[a-z.]+$ ]]
 adb shell settings put secure enabled_accessibility_services es.safephone.easy/es.safephone.easy.Guard
 adb shell cmd role add-role-holder --user 0 android.app.role.HOME es.safephone.easy
+adb shell settings put secure accessibility_enabled 1
+adb shell input keyevent KEYCODE_HOME
+fail=0
 foreground() { adb shell dumpsys activity activities | grep -E 'topResumedActivity=|mResumedActivity:' | head -2 || true; }
 check_filter() {
-    adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null
+    adb shell settings get secure enabled_accessibility_services
+    adb shell dumpsys accessibility | grep -i Guard | cut -c1-180 | head -3 || true
+    adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg"
     sleep 4
     foreground
-    foreground | grep -Fq 'es.safephone.easy/'
+    foreground | grep -Fq 'es.safephone.easy/' || fail=1
 }
-sleep 4
+sleep 12
 echo "PRE_REBOOT $pkg"
 check_filter
 old=$(adb shell cat /proc/sys/kernel/random/boot_id)
@@ -68,3 +73,30 @@ for action in ACCESSIBILITY_SETTINGS HOME_SETTINGS APPLICATION_DETAILS_SETTINGS;
     foreground
     adb shell input keyevent KEYCODE_HOME
 done
+
+echo WEB_PROBE
+adb shell am start -a android.intent.action.VIEW -d https://example.org -p es.safephone.easy.test
+sleep 4
+foreground
+adb shell pm grant es.safephone.easy.test android.permission.POST_NOTIFICATIONS
+adb shell am start -n es.safephone.easy.test/.Probe -a qa.NOTIFY
+sleep 4
+adb shell cmd statusbar expand-notifications
+sleep 2
+adb shell uiautomator dump /sdcard/qa.xml
+adb pull /sdcard/qa.xml qa.xml
+sleep 4
+python3 - <<'PY'
+import re, subprocess, xml.etree.ElementTree as ET
+for n in ET.parse("qa.xml").iter():
+    if "OpenSafePhoneProbe" in n.get("text",""):
+        a,b,c,d=map(int,re.findall(r'\d+',n.get("bounds")))
+        subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)
+        break
+else: print("NOTIFICATION NOT FOUND")
+PY
+sleep 5
+echo NOTIFICATION_RESULT
+foreground
+adb logcat -d -s SafePhoneProbe
+exit "$fail"
