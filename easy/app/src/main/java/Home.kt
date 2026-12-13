@@ -185,7 +185,11 @@ class Home:ComponentActivity() {
     }
 
     @Composable private fun Dashboard() {
-        Title("FILTRO ACTIVO","Mi teléfono")
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.SpaceBetween) {
+            Text("Filtro activo",color=forest,fontWeight=FontWeight.Bold)
+            OutlinedButton(onClick={unlock=true}) { Text("Acceso familiar") }
+        }
         val packages=catalog?.apps ?: return
         packages.entries.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -209,6 +213,5 @@ class Home:ComponentActivity() {
                 }
             }
         }
-        OutlinedButton(onClick={unlock=true},modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) { Text("Acceso familiar") }
     }
 }

@@ -80,6 +80,6 @@ class Flow {
         SystemClock.sleep(1000)
         launch()
         waitFor("allowed after exit") { ui.rootInActiveWindow?.packageName==pkg }
-        println("SafePhone tested with $pkg")
+        android.util.Log.i("SafePhoneTest","Filter checked before and after exit for $pkg")
     }
 }
