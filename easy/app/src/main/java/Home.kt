@@ -54,8 +54,9 @@ class Home:ComponentActivity() {
         chosen=ownsHome()
         configured=access.configured
         enabled=access.enabled
-        catalog=Catalog(this)
-        Guard.refresh()
+        val apps=Catalog(this)
+        catalog=apps
+        Guard.refresh(apps)
     }
     private fun open(intent:Intent?) {
         runCatching { startActivity(checkNotNull(intent)) }.onFailure {

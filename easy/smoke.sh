@@ -38,9 +38,17 @@ done
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 sleep 10
+echo STARTUP_10S
+foreground
+adb logcat -d -s SafePhoneState | tail -4
 echo POST_REBOOT_"$cycle"
 adb shell dumpsys window policy | grep -Ei 'keyguard|showing=|occluded=' | head -15 || true
 foreground
+check_filter
+echo STABILIZED
+sleep 15
+adb shell input keyevent KEYCODE_HOME
+sleep 1
 check_filter
 done
 for panel in expand-notifications expand-settings; do
@@ -80,7 +88,7 @@ done
 
 echo WEB_PROBE
 adb logcat -c
-adb shell am start -a android.intent.action.VIEW -d https://example.org -p es.safephone.easy.test
+adb shell am start -a android.intent.action.VIEW -d https://example.org -n es.safephone.easy.test/.Probe
 sleep 4
 foreground
 foreground | grep -Fq 'es.safephone.easy/' || fail=1

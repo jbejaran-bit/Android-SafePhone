@@ -103,7 +103,7 @@ class Guard:AccessibilityService() {
         val connected=mutableStateOf(false)
         private var instance:Guard?=null
         fun stop() { instance?.disableSelf() }
-        fun refresh() { instance?.reload() }
+        fun refresh(apps:Catalog) { instance?.reload(apps) }
     }
     private val access by lazy { Access(this) }
     private var visible=emptySet<String>()
@@ -113,8 +113,7 @@ class Guard:AccessibilityService() {
     private val telecom by lazy { getSystemService(TelecomManager::class.java) }
     private val keyguard by lazy { getSystemService(android.app.KeyguardManager::class.java) }
     private var loaded=0L
-    private fun reload() {
-        val apps=Catalog(this)
+    private fun reload(apps:Catalog=Catalog(this)) {
         visible=apps.visible()
         free=apps.free
         loaded=SystemClock.elapsedRealtime()
@@ -123,12 +122,13 @@ class Guard:AccessibilityService() {
         reload()
         instance=this
         connected.value=true
+        if((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)!=0) android.util.Log.i("SafePhoneState","Service connected")
     }
     override fun onAccessibilityEvent(event:AccessibilityEvent?) {
         if(event?.eventType!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !access.enabled) return
         val pkg=event.packageName?.toString() ?: return
         val now=SystemClock.elapsedRealtime()
-        if(now-loaded>15000 || (pkg !in free && pkg !in visible)) reload()
+        if(now-loaded>15000 || (pkg !in free && pkg !in visible && now-loaded>1000)) reload()
         // Do not redirect lock-screen surfaces, the current dialer or emergency components.
         if(pkg in free || pkg !in visible || keyguard?.isKeyguardLocked==true ||
             pkg==telecom?.defaultDialerPackage || pkg==telecom?.systemDialerPackage) {
