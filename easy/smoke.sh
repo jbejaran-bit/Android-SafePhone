@@ -5,7 +5,7 @@ adb install easy/app/build/outputs/apk/debug/app-debug.apk
 adb install easy/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell cmd role add-role-holder --user 0 android.app.role.HOME es.safephone.easy
 adb shell dpm set-active-admin es.safephone.easy/.FamilyAdmin
-adb shell am instrument -w es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee run.txt
+adb shell am instrument -w -e class es.safephone.easy.Flow#filterAndExit es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee run.txt
 grep -Fq 'OK (1 test)' run.txt
 pkg=$(adb exec-out run-as es.safephone.easy cat files/fixture)
 [[ "$pkg" =~ ^com\.[a-z.]+$ ]]
@@ -83,6 +83,9 @@ adb logcat -c
 adb shell am start -a android.intent.action.VIEW -d https://example.org -p es.safephone.easy.test
 sleep 4
 foreground
+foreground | grep -Fq 'es.safephone.easy/' || fail=1
+adb logcat -d -s SafePhoneProbe | tee web.txt
+grep -Fq android.intent.action.VIEW web.txt || fail=1
 adb shell pm grant es.safephone.easy.test android.permission.POST_NOTIFICATIONS
 adb shell am start -n es.safephone.easy.test/.Probe -a qa.NOTIFY
 sleep 4
@@ -106,4 +109,7 @@ foreground
 adb logcat -d -s SafePhoneProbe | tee probe.txt
 grep -q qa.CLICK probe.txt
 foreground | grep -Fq 'es.safephone.easy/' || fail=1
+echo POST_BOOT_RECOVERY
+adb shell am instrument -w -e class es.safephone.easy.Flow#exitAfterBoot es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee cold.txt
+grep -Fq 'OK (1 test)' cold.txt
 exit "$fail"

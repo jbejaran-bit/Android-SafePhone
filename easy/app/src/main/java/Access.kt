@@ -20,7 +20,15 @@ class Access(c:Context) {
     private val data=c.getSharedPreferences("access",Context.MODE_PRIVATE)
     val configured get()=data.contains("digest")
     val enabled get()=data.getBoolean("on",false)
-    val remaining get()=(data.getLong("retry",0)-System.currentTimeMillis()).coerceIn(0,60000)
+    private val resolver=c.contentResolver
+    private fun boot()=Settings.Global.getInt(resolver,Settings.Global.BOOT_COUNT,-1)
+    val remaining:Long get() {
+        val count=boot()
+        val left=if(count>=0 && count==data.getInt("boot",-2))
+            data.getLong("retryUptime",0)-SystemClock.elapsedRealtime()
+        else data.getLong("retry",0)-System.currentTimeMillis()
+        return left.coerceIn(0L,60000L)
+    }
     fun enable(on:Boolean) = data.edit().putBoolean("on",on && configured).commit()
     val recoverable get()=data.contains("recoveryDigest")
     fun reset() = data.edit().clear().commit()
@@ -41,6 +49,8 @@ class Access(c:Context) {
             else Rules.matches(pin,bytes("salt"),bytes("digest"))
         val count=if(ok) 0 else data.getInt("fails",0)+1
         check(data.edit().putInt("fails",count%5)
+            .putInt("boot",boot())
+            .putLong("retryUptime",if(count>=5) SystemClock.elapsedRealtime()+60000 else 0L)
             .putLong("retry",if(count>=5) System.currentTimeMillis()+60000 else 0L).commit())
         return ok
     }

@@ -48,6 +48,20 @@ class Flow {
             nodes().filter { it.isEditable }.getOrNull(index)?.text?.length==value.length
         }
     }
+    @Test fun exitAfterBoot() {
+        check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
+        val access=Access(ctx)
+        check(access.enabled && ctx.ownsHome())
+        inst.startActivitySync(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        click("Acceso familiar")
+        click("He olvidado el PIN")
+        waitFor("cold recovery") { nodes().any { it.text?.toString()=="Recuperar" } }
+        SystemClock.sleep(600)
+        input(0,"398411872126")
+        click("Recuperar")
+        waitFor("cleared after boot") { !access.enabled && !access.configured && !access.recoverable }
+        waitFor("service released") { !Guard.connected.value }
+    }
     @Test fun filterAndExit() {
         check(ctx.ownsHome())
         check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
@@ -60,6 +74,10 @@ class Flow {
         }
         click("Ya la he guardado")
         SystemClock.sleep(1200)
+        input(0,recovery)
+        click("Confirmar clave")
+        waitFor("PIN form") { nodes().count { it.isEditable }==2 }
+        SystemClock.sleep(500)
         input(0,"450316")
         input(1,"450316")
         click("Guardar PIN")
@@ -81,10 +99,17 @@ class Flow {
         launch()
         SystemClock.sleep(3000)
         waitFor("returned from $pkg") { ui.rootInActiveWindow?.packageName==ctx.packageName }
+        check(catalog.emergency().action==Intent.ACTION_DIAL && catalog.emergency().dataString=="tel:112")
         click("Emergencias")
         waitFor("dialer") { ui.rootInActiveWindow?.packageName==catalog.dialer }
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         click("Acceso familiar")
+        click("Accesibilidad")
+        waitFor("PIN gate") { nodes().any { it.text?.toString()=="Autorizar ajustes" } }
+        input(0,"000000")
+        click("Continuar")
+        waitFor("incorrect PIN denied") { nodes().any { it.text?.toString()?.startsWith("PIN incorrecto")==true } }
+        check(access.enabled && admin.active)
         click("He olvidado el PIN")
         waitFor("recovery form") { nodes().any { it.text?.toString()=="Recuperar" } }
         SystemClock.sleep(600)
@@ -101,7 +126,7 @@ class Flow {
         waitFor("allowed after exit") { ui.rootInActiveWindow?.packageName==pkg }
         android.util.Log.i("SafePhoneTest","Recovery, admin release and deactivation confirmed")
         // Test-only fixture for host reboot checks after the UI recovery test.
-        access.create("450316",Rules.newCode())
+        access.create("450316","398411872126")
         check(access.verify("450316"))
         check(access.enable(true))
         ctx.filesDir.resolve("fixture").writeText(pkg)

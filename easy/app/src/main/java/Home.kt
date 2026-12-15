@@ -62,6 +62,12 @@ class Home:ComponentActivity() {
             Toast.makeText(this,"No se ha podido abrir. Comprueba las apps del sistema.",Toast.LENGTH_LONG).show()
         }
     }
+    private fun emergencyDial() {
+        val dial=catalog?.emergency() ?: Catalog(this).emergency()
+        if(runCatching { startActivity(dial) }.isSuccess) return
+        if(runCatching { startActivity(Intent(Intent.ACTION_DIAL,android.net.Uri.parse("tel:112"))) }.isSuccess) return
+        Toast.makeText(this,"Usa Emergencias en la pantalla de bloqueo de Android o llama al 112 desde otro teléfono.",Toast.LENGTH_LONG).show()
+    }
     private fun choose() {
         val role=getSystemService(RoleManager::class.java)
         if(role!=null && role.isRoleAvailable(RoleManager.ROLE_HOME) && !chosen)
@@ -107,7 +113,7 @@ class Home:ComponentActivity() {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
                             verticalAlignment=Alignment.CenterVertically) {
                             Text("SafePhone",fontSize=22.sp,fontWeight=FontWeight.Bold,color=forest)
-                            TextButton(onClick={open(catalog?.emergency())}) {
+                            TextButton(onClick={emergencyDial()}) {
                                 Text("Emergencias",color=Color(0xFFA22230),fontWeight=FontWeight.Bold)
                             }
                         }
@@ -156,7 +162,7 @@ class Home:ComponentActivity() {
             else -> {
                 Title("PASO 3 DE 3","Activa el filtro")
                 Text("Con Accesibilidad, SafePhone detecta qué aplicación se abre y vuelve a Inicio si no está permitida. No lee mensajes ni fotos, no guarda el historial y no envía datos.")
-                Text("Los ajustes del sistema siguen disponibles. El filtro no controla el contenido dentro de WhatsApp.")
+                Text("El PIN protege los accesos de SafePhone. Desde los ajustes de Android se puede desactivar el filtro. El filtro no controla el contenido dentro de WhatsApp.")
                 if(adminOn) Text("Administrador activo · opcional")
                 else OutlinedButton(onClick={open(admin.request())}) { Text("Añadir administrador opcional") }
                 if(!Guard.connected.value) {
@@ -188,6 +194,20 @@ class Home:ComponentActivity() {
             Text("Apúntala fuera de este móvil. Si olvidas el PIN, estas 12 cifras desactivarán el filtro y borrarán el PIN familiar. No podremos volver a mostrártelas.")
             Text(code.chunked(4).joinToString(" "),fontSize=28.sp,fontWeight=FontWeight.Bold)
             Action("Ya la he guardado") { written=true }
+            return
+        }
+        var confirmed by remember { mutableStateOf(false) }
+        var copy by remember { mutableStateOf("") }
+        if(create && !confirmed) {
+            Title("RECUPERACIÓN","Comprueba tu copia")
+            Text("Introduce las 12 cifras que has guardado fuera del móvil.")
+            OutlinedTextField(copy,{ if(it.length<=12 && it.all { c -> c in '0'..'9' }) copy=it },
+                label={Text("Clave de 12 cifras")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),
+                visualTransformation=PasswordVisualTransformation())
+            if(copy.length==12 && copy!=code) Text("La clave no coincide. Revisa tu copia.",color=Color(0xFFA22230))
+            Action("Confirmar clave",copy==code) { copy=""; confirmed=true }
+            TextButton(onClick={ copy=""; written=false }) { Text("Volver a ver la clave") }
             return
         }
         val length=if(recovery) 12 else 6
@@ -265,6 +285,7 @@ class Home:ComponentActivity() {
             Text("Filtro activo",color=forest,fontWeight=FontWeight.Bold)
             OutlinedButton(onClick={ask("off")}) { Text("Acceso familiar") }
         }
+        if(!adminOn) Text("Administrador opcional inactivo",color=Color(0xFF855200))
         val packages=catalog?.apps ?: return
         packages.entries.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
