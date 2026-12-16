@@ -122,6 +122,12 @@ class Guard:AccessibilityService() {
         reload()
         instance=this
         connected.value=true
+        val callInactive=try { telecom?.isInCall==false } catch(e:SecurityException) {
+            android.util.Log.w("SafePhoneState","Cannot check call state; staying on current screen",e)
+            false
+        }
+        if(access.enabled && ownsHome() && keyguard?.isKeyguardLocked==false && callInactive)
+            performGlobalAction(GLOBAL_ACTION_HOME)
         if((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)!=0) android.util.Log.i("SafePhoneState","Service connected")
     }
     override fun onAccessibilityEvent(event:AccessibilityEvent?) {
