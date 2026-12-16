@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.app.role.RoleManager
 import android.content.*
 import android.content.pm.ApplicationInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
@@ -122,11 +123,9 @@ class Guard:AccessibilityService() {
         reload()
         instance=this
         connected.value=true
-        val callInactive=try { telecom?.isInCall==false } catch(e:SecurityException) {
-            android.util.Log.w("SafePhoneState","Cannot check call state; staying on current screen",e)
-            false
-        }
-        if(access.enabled && ownsHome() && keyguard?.isKeyguardLocked==false && callInactive)
+        val audio=getSystemService(AudioManager::class.java)
+        if(access.enabled && ownsHome() && keyguard?.isKeyguardLocked==false &&
+            audio?.mode==AudioManager.MODE_NORMAL)
             performGlobalAction(GLOBAL_ACTION_HOME)
         if((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)!=0) android.util.Log.i("SafePhoneState","Service connected")
     }
