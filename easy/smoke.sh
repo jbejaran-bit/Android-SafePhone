@@ -101,12 +101,13 @@ adb shell cmd statusbar expand-notifications
 sleep 2
 adb shell uiautomator dump /sdcard/qa.xml
 adb pull /sdcard/qa.xml qa.xml
-sleep 4
 python3 - <<'PY'
 import re, subprocess, xml.etree.ElementTree as ET
 for n in ET.parse("qa.xml").iter():
     if "OpenSafePhoneProbe" in n.get("text",""):
-        a,b,c,d=map(int,re.findall(r'\d+',n.get("bounds")))
+        bounds=n.get("bounds")
+        print("TAP_BOUNDS",bounds,flush=True)
+        a,b,c,d=map(int,re.findall(r'\d+',bounds))
         subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)
         break
 else: print("NOTIFICATION NOT FOUND")
