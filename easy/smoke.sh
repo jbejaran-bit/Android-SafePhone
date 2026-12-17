@@ -101,8 +101,9 @@ adb shell am start -a android.intent.action.VIEW -d https://example.org -n es.sa
 sleep 4
 foreground
 foreground | grep -Fq 'es.safephone.easy/' || fail=1
-adb logcat -d -s SafePhoneProbe | tee web.txt
-grep -Fq android.intent.action.VIEW web.txt || fail=1
+probe_action=$(adb exec-out run-as es.safephone.easy.test cat files/last-action)
+echo "WEB_PROBE_ACTION $probe_action"
+[[ "$probe_action" == android.intent.action.VIEW ]] || fail=1
 adb shell pm grant es.safephone.easy.test android.permission.POST_NOTIFICATIONS
 adb shell am instrument -w -e class es.safephone.easy.Flow#notificationOpensProbe es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee notify.txt
 grep -Fq 'OK (1 test)' notify.txt
