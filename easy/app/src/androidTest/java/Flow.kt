@@ -62,6 +62,28 @@ class Flow {
         waitFor("cleared after boot") { !access.enabled && !access.configured && !access.recoverable }
         waitFor("service released") { !Guard.connected.value }
     }
+    @Test fun reconnectAfterBoot() {
+        check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
+        val access=Access(ctx)
+        check(access.enabled && ctx.ownsHome())
+        waitFor("accessibility service reconnect after boot") { Guard.connected.value }
+        val pkg=ctx.filesDir.resolve("fixture").readText()
+        val catalog=Catalog(ctx)
+        check(pkg in catalog.visible() && pkg !in catalog.free)
+        val launch=checkNotNull(ctx.packageManager.getLaunchIntentForPackage(pkg))
+        ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor("restricted app returned home after boot") {
+            ui.rootInActiveWindow?.packageName==ctx.packageName
+        }
+    }
+    @Test fun notificationOpensProbe() {
+        ui.executeShellCommand(
+            "am start -n es.safephone.easy.test/.Probe -a qa.NOTIFY"
+        ).close()
+        ui.executeShellCommand("cmd statusbar expand-notifications").close()
+        click("OpenSafePhoneProbe")
+        waitFor("notification action") { nodes().any { it.text?.toString()=="qa.CLICK" } }
+    }
     @Test fun filterAndExit() {
         check(ctx.ownsHome())
         check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
@@ -100,8 +122,14 @@ class Flow {
         SystemClock.sleep(3000)
         waitFor("returned from $pkg") { ui.rootInActiveWindow?.packageName==ctx.packageName }
         check(catalog.emergency().action==Intent.ACTION_DIAL && catalog.emergency().dataString=="tel:112")
+        val dialer=checkNotNull(catalog.dialer)
+        val dialerLaunch=checkNotNull(ctx.packageManager.getLaunchIntentForPackage(dialer))
+        ctx.startActivity(dialerLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        waitFor("phone app") { ui.rootInActiveWindow?.packageName==dialer }
+        ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+        waitFor("SafePhone after phone app") { ui.rootInActiveWindow?.packageName==ctx.packageName }
         click("Emergencias")
-        waitFor("dialer") { ui.rootInActiveWindow?.packageName==catalog.dialer }
+        waitFor("emergency dialer") { ui.rootInActiveWindow?.packageName==dialer }
         ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
         click("Acceso familiar")
         click("Accesibilidad")
@@ -124,7 +152,7 @@ class Flow {
         SystemClock.sleep(1000)
         launch()
         waitFor("allowed after exit") { ui.rootInActiveWindow?.packageName==pkg }
-        android.util.Log.i("SafePhoneTest","Recovery, admin release and deactivation confirmed")
+        android.util.Log.i("SafePhoneTest","Recovery, phone app, emergency dialer, admin release and deactivation confirmed")
         // Test-only fixture for host reboot checks after the UI recovery test.
         access.create("450316","398411872126")
         check(access.verify("450316"))

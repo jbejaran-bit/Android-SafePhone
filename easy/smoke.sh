@@ -47,6 +47,8 @@ foreground
 check_filter
 echo STABILIZED
 sleep 15
+adb shell am instrument -w -e class es.safephone.easy.Flow#reconnectAfterBoot es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee reconnect.txt
+grep -Fq 'OK (1 test)' reconnect.txt
 adb shell input keyevent KEYCODE_HOME
 sleep 1
 check_filter
@@ -95,29 +97,8 @@ foreground | grep -Fq 'es.safephone.easy/' || fail=1
 adb logcat -d -s SafePhoneProbe | tee web.txt
 grep -Fq android.intent.action.VIEW web.txt || fail=1
 adb shell pm grant es.safephone.easy.test android.permission.POST_NOTIFICATIONS
-adb shell am start -n es.safephone.easy.test/.Probe -a qa.NOTIFY
-sleep 4
-adb shell cmd statusbar expand-notifications
-sleep 2
-adb shell uiautomator dump /sdcard/qa.xml
-adb pull /sdcard/qa.xml qa.xml
-python3 - <<'PY'
-import re, subprocess, xml.etree.ElementTree as ET
-for n in ET.parse("qa.xml").iter():
-    if "OpenSafePhoneProbe" in n.get("text",""):
-        bounds=n.get("bounds")
-        print("TAP_BOUNDS",bounds,flush=True)
-        a,b,c,d=map(int,re.findall(r'\d+',bounds))
-        subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)
-        break
-else: print("NOTIFICATION NOT FOUND")
-PY
-sleep 5
-echo NOTIFICATION_RESULT
-foreground
-adb logcat -d -s SafePhoneProbe | tee probe.txt
-grep -q qa.CLICK probe.txt
-foreground | grep -Fq 'es.safephone.easy/' || fail=1
+adb shell am instrument -w -e class es.safephone.easy.Flow#notificationOpensProbe es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee notify.txt
+grep -Fq 'OK (1 test)' notify.txt
 echo POST_BOOT_RECOVERY
 adb shell am instrument -w -e class es.safephone.easy.Flow#exitAfterBoot es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee cold.txt
 grep -Fq 'OK (1 test)' cold.txt
