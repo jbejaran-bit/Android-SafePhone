@@ -7,7 +7,6 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicBoolean
 
 class Flow {
     private val inst=InstrumentationRegistry.getInstrumentation()
@@ -62,30 +61,6 @@ class Flow {
         click("Recuperar")
         waitFor("cleared after boot") { !access.enabled && !access.configured && !access.recoverable }
         waitFor("service released") { !Guard.connected.value }
-    }
-    @Test fun reconnectAfterBoot() {
-        check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
-        val access=Access(ctx)
-        check(access.enabled && ctx.ownsHome())
-        waitFor("SafePhone home after boot") { ui.rootInActiveWindow?.packageName==ctx.packageName }
-        val pkg=ctx.filesDir.resolve("fixture").readText()
-        val catalog=Catalog(ctx)
-        check(pkg in catalog.visible() && pkg !in catalog.free)
-        val launch=checkNotNull(ctx.packageManager.getLaunchIntentForPackage(pkg))
-        val opened=AtomicBoolean(false)
-        ui.setOnAccessibilityEventListener { event ->
-            if(event.eventType==android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                event.packageName?.toString()==pkg) opened.set(true)
-        }
-        try {
-            ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            waitFor("restricted app opened after boot") { opened.get() }
-            waitFor("restricted app returned home after boot") {
-                opened.get() && ui.rootInActiveWindow?.packageName==ctx.packageName
-            }
-        } finally {
-            ui.setOnAccessibilityEventListener(null)
-        }
     }
     @Test fun notificationOpensProbe() {
         ui.executeShellCommand(

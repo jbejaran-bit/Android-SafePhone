@@ -31,6 +31,7 @@ echo "PRE_REBOOT $pkg"
 check_filter
 for cycle in 1 2; do
 old=$(adb shell cat /proc/sys/kernel/random/boot_id)
+adb logcat -c
 adb reboot
 adb wait-for-device
 for i in {1..100}; do
@@ -43,15 +44,18 @@ adb shell wm dismiss-keyguard
 sleep 10
 echo STARTUP_10S
 foreground
-adb logcat -d -s SafePhoneState | tail -4
+service_log=$(adb logcat -d -s SafePhoneState)
+printf '%s\n' "$service_log" | tail -4
+if ! grep -Fq 'Service connected' <<< "$service_log"; then
+    echo "Accessibility service did not reconnect after boot $cycle"
+    fail=1
+fi
 echo POST_REBOOT_"$cycle"
 adb shell dumpsys window policy | grep -Ei 'keyguard|showing=|occluded=' | head -15 || true
 foreground
 check_filter
 echo STABILIZED
 sleep 15
-adb shell am instrument -w -e class es.safephone.easy.Flow#reconnectAfterBoot es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee reconnect.txt
-grep -Fq 'OK (1 test)' reconnect.txt
 adb shell input keyevent KEYCODE_HOME
 sleep 1
 check_filter
