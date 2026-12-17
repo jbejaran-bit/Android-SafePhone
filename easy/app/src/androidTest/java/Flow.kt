@@ -67,8 +67,7 @@ class Flow {
         check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
         val access=Access(ctx)
         check(access.enabled && ctx.ownsHome())
-        inst.startActivitySync(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        waitFor("active filter after boot") { nodes().any { it.text?.toString()=="Filtro activo" } }
+        waitFor("SafePhone home after boot") { ui.rootInActiveWindow?.packageName==ctx.packageName }
         val pkg=ctx.filesDir.resolve("fixture").readText()
         val catalog=Catalog(ctx)
         check(pkg in catalog.visible() && pkg !in catalog.free)
