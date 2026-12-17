@@ -5,6 +5,9 @@ adb install easy/app/build/outputs/apk/debug/app-debug.apk
 adb install easy/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell cmd role add-role-holder --user 0 android.app.role.HOME es.safephone.easy
 adb shell dpm set-active-admin es.safephone.easy/.FamilyAdmin
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+sleep 2
 adb shell am instrument -w -e class es.safephone.easy.Flow#filterAndExit es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee run.txt
 grep -Fq 'OK (1 test)' run.txt
 pkg=$(adb exec-out run-as es.safephone.easy cat files/fixture)
