@@ -10,7 +10,7 @@ El botón de emergencias abre el marcador con 112 para España. No pulsa llamar.
 
 ## Instalación de prueba en un teléfono
 
-Usar un teléfono secundario compatible con Android 10 o superior, sin datos personales y con una forma de restaurar su launcher habitual. El APK de laboratorio es de depuración: no es una versión de producción ni está validado para distribución. Activar temporalmente la depuración USB y, desde la carpeta que contiene el APK, instalar con `adb install -r SafePhone-Facil-0.4-lab.apk`. Confirmar que Android muestra la versión 0.4-lab. No borrar datos para actualizar una instalación de laboratorio existente.
+Usar un teléfono secundario compatible con Android 10 o superior, sin datos personales y con una forma de restaurar su launcher habitual. El APK de laboratorio es de depuración: no es una versión de producción ni está validado para distribución. Activar temporalmente la depuración USB y, desde la carpeta que contiene el APK, instalar con `adb install -r SafePhone-Facil-0.4-lab.apk`. Confirmar que Android muestra la versión 0.4-lab. La actualización conserva los ajustes solo si la firma es compatible; si Android rechaza la actualización, no fuerces la desinstalación en un teléfono que contenga una configuración que quieras conservar, ya que se borrarán los ajustes locales.
 
 Al configurar la app, guardar la clave de recuperación fuera del teléfono y crear un PIN adulto. Seleccionar SafePhone como Inicio y habilitar su servicio en Ajustes → Accesibilidad → Aplicaciones instaladas. El administrador del dispositivo es opcional; no hace falta habilitarlo para esta prueba. Activar el filtro solo después de comprobar el launcher y el método de salida.
 
