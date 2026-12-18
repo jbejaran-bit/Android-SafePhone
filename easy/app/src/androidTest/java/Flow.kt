@@ -3,6 +3,7 @@ package es.safephone.easy
 import android.app.UiAutomation
 import android.content.Intent
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,6 +13,13 @@ class Flow {
     private val inst=InstrumentationRegistry.getInstrumentation()
     private val ctx=inst.targetContext
     private val ui by lazy { inst.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) }
+    private fun shell(command:String):String =
+        ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))
+            .bufferedReader().use { it.readText() }
+    private fun probeAction()=shell("run-as es.safephone.easy.test cat files/last-action").trim()
+    private fun foreground()=shell(
+        "dumpsys activity activities | grep -E 'topResumedActivity=|mResumedActivity:' | head -2"
+    )
     private fun waitFor(label:String,ok:()->Boolean) {
         repeat(300) {
             if(ok()) return
@@ -63,12 +71,18 @@ class Flow {
         waitFor("service released") { !Guard.connected.value }
     }
     @Test fun notificationOpensProbe() {
+        check(Access(ctx).enabled && ctx.ownsHome())
+        ui.executeShellCommand("run-as es.safephone.easy.test rm -f files/last-action").close()
         ui.executeShellCommand(
             "am start -n es.safephone.easy.test/.Probe -a qa.NOTIFY"
         ).close()
+        waitFor("probe notification created") { probeAction()=="qa.NOTIFY" }
         ui.executeShellCommand("cmd statusbar expand-notifications").close()
         click("OpenSafePhoneProbe")
-        waitFor("notification action") { nodes().any { it.text?.toString()=="qa.CLICK" } }
+        waitFor("notification action invoked") { probeAction()=="qa.CLICK" }
+        waitFor("blocked notification target returned to SafePhone Home") {
+            foreground().contains("es.safephone.easy/")
+        }
     }
     @Test fun filterAndExit() {
         check(ctx.ownsHome())
