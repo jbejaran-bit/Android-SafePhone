@@ -1,4 +1,4 @@
-# SafePhone Fácil · 0.3.1-lab
+# SafePhone Fácil · 0.4-lab
 
 Una app en español para Android 10 o superior. Instalar el APK de esta versión sin borrar el móvil, conectar un cable ni crear cuentas. No instalar los APK de Device Owner de la rama anterior.
 
@@ -7,6 +7,22 @@ Una app en español para Android 10 o superior. Instalar el APK de esta versión
 3. Si se desea, pulsar «Añadir administrador opcional» y confirmar en Android. Activa un paso adicional de retirada y no solicita políticas de borrado, cámara ni contraseña. Leer el aviso. Si se acepta, abrir Accesibilidad, buscar SafePhone en los servicios instalados y habilitarlo. Volver a SafePhone y pulsar «Activar modo infantil». Si Android restringe el permiso no hay filtro. Consultar la [ayuda de Android](https://support.google.com/android/answer/12623953?hl=es).
 
 El botón de emergencias abre el marcador con 112 para España. No pulsa llamar. No probar con una llamada real. Comprobar antes la interfaz del sistema, el marcador y el acceso a la salida en un teléfono secundario.
+
+## Instalación de prueba en un teléfono
+
+Usar un teléfono secundario compatible con Android 10 o superior, sin datos personales y con una forma de restaurar su launcher habitual. El APK de laboratorio es de depuración: no es una versión de producción ni está validado para distribución. Activar temporalmente la depuración USB y, desde la carpeta que contiene el APK, instalar con `adb install -r SafePhone-Facil-0.4-lab.apk`. Confirmar que Android muestra la versión 0.4-lab. La actualización conserva los ajustes solo si la firma es compatible; si Android rechaza la actualización, no fuerces la desinstalación en un teléfono que contenga una configuración que quieras conservar, ya que se borrarán los ajustes locales.
+
+Al configurar la app, guardar la clave de recuperación fuera del teléfono y crear un PIN adulto. Seleccionar SafePhone como Inicio y habilitar su servicio en Ajustes → Accesibilidad → Aplicaciones instaladas. El administrador del dispositivo es opcional; no hace falta habilitarlo para esta prueba. Activar el filtro solo después de comprobar el launcher y el método de salida.
+
+### Lista de comprobación de seguridad
+
+- Confirmar que SafePhone está activo como Inicio y que Accesibilidad muestra el servicio habilitado.
+- Abrir una app permitida, incluida la app de teléfono, y verificar que se conserva su acceso. Probar una llamada normal solo entre teléfonos de prueba; no llamar a números de emergencia.
+- Abrir una app no permitida y confirmar que SafePhone vuelve a Inicio. Repetir tras dos reinicios y después del primer desbloqueo.
+- Revisar una notificación en el panel y probar su acción. Si abre una app no permitida, comprobar que el filtro devuelve a SafePhone; las notificaciones y sus acciones no se consideran contenido permitido por el filtro.
+- Pulsar «Emergencias» y confirmar que Android abre el marcador con 112. No pulsar Llamar ni iniciar una llamada de prueba a emergencias. Verificar por separado que sigue disponible la función de emergencia nativa de la pantalla de bloqueo.
+- En el teléfono de prueba, verificar la salida con PIN y con la clave de recuperación; después comprobar que Inicio, Accesibilidad y el administrador opcional se pueden retirar desde Android. Restaurar el launcher habitual al terminar.
+- Comprobar que Ajustes del sistema siguen permitiendo desactivar Accesibilidad o cambiar el launcher. SafePhone no sustituye los controles del propietario del dispositivo ni garantiza protección antes del primer desbloqueo.
 
 ## Salir
 

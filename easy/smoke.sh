@@ -5,6 +5,9 @@ adb install easy/app/build/outputs/apk/debug/app-debug.apk
 adb install easy/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell cmd role add-role-holder --user 0 android.app.role.HOME es.safephone.easy
 adb shell dpm set-active-admin es.safephone.easy/.FamilyAdmin
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+sleep 2
 adb shell am instrument -w -e class es.safephone.easy.Flow#filterAndExit es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee run.txt
 grep -Fq 'OK (1 test)' run.txt
 pkg=$(adb exec-out run-as es.safephone.easy cat files/fixture)
@@ -28,6 +31,7 @@ echo "PRE_REBOOT $pkg"
 check_filter
 for cycle in 1 2; do
 old=$(adb shell cat /proc/sys/kernel/random/boot_id)
+adb logcat -c
 adb reboot
 adb wait-for-device
 for i in {1..100}; do
@@ -40,7 +44,12 @@ adb shell wm dismiss-keyguard
 sleep 10
 echo STARTUP_10S
 foreground
-adb logcat -d -s SafePhoneState | tail -4
+service_log=$(adb logcat -d -s SafePhoneState)
+printf '%s\n' "$service_log" | tail -4
+if ! grep -Fq 'Service connected' <<< "$service_log"; then
+    echo "Accessibility service did not reconnect after boot $cycle"
+    fail=1
+fi
 echo POST_REBOOT_"$cycle"
 adb shell dumpsys window policy | grep -Ei 'keyguard|showing=|occluded=' | head -15 || true
 foreground
@@ -92,31 +101,13 @@ adb shell am start -a android.intent.action.VIEW -d https://example.org -n es.sa
 sleep 4
 foreground
 foreground | grep -Fq 'es.safephone.easy/' || fail=1
-adb logcat -d -s SafePhoneProbe | tee web.txt
-grep -Fq android.intent.action.VIEW web.txt || fail=1
+if adb shell run-as es.safephone.easy.test test -f files/last-action; then
+    echo "Restricted web probe unexpectedly launched"
+    fail=1
+fi
 adb shell pm grant es.safephone.easy.test android.permission.POST_NOTIFICATIONS
-adb shell am start -n es.safephone.easy.test/.Probe -a qa.NOTIFY
-sleep 4
-adb shell cmd statusbar expand-notifications
-sleep 2
-adb shell uiautomator dump /sdcard/qa.xml
-adb pull /sdcard/qa.xml qa.xml
-sleep 4
-python3 - <<'PY'
-import re, subprocess, xml.etree.ElementTree as ET
-for n in ET.parse("qa.xml").iter():
-    if "OpenSafePhoneProbe" in n.get("text",""):
-        a,b,c,d=map(int,re.findall(r'\d+',n.get("bounds")))
-        subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)
-        break
-else: print("NOTIFICATION NOT FOUND")
-PY
-sleep 5
-echo NOTIFICATION_RESULT
-foreground
-adb logcat -d -s SafePhoneProbe | tee probe.txt
-grep -q qa.CLICK probe.txt
-foreground | grep -Fq 'es.safephone.easy/' || fail=1
+adb shell am instrument -w -e class es.safephone.easy.Flow#notificationOpensProbe es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee notify.txt
+grep -Fq 'OK (1 test)' notify.txt
 echo POST_BOOT_RECOVERY
 adb shell am instrument -w -e class es.safephone.easy.Flow#exitAfterBoot es.safephone.easy.test/androidx.test.runner.AndroidJUnitRunner | tee cold.txt
 grep -Fq 'OK (1 test)' cold.txt

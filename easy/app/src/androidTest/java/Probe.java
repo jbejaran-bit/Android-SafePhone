@@ -1,10 +1,23 @@
 package es.safephone.easy.test;
 import android.app.*;
 import android.content.Intent;
+import android.widget.TextView;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 public class Probe extends Activity {
  public void onCreate(android.os.Bundle b){
   super.onCreate(b);
-  android.util.Log.i("SafePhoneProbe",String.valueOf(getIntent().getAction()));
+  String action=String.valueOf(getIntent().getAction());
+  android.util.Log.i("SafePhoneProbe",action);
+  try(FileOutputStream result=openFileOutput("last-action",MODE_PRIVATE)){
+   result.write(action.getBytes(StandardCharsets.UTF_8));
+  } catch(IOException e){ throw new RuntimeException(e); }
+  if("qa.CLICK".equals(getIntent().getAction())){
+   TextView result=new TextView(this);
+   result.setText("qa.CLICK");
+   setContentView(result);
+  }
   if("qa.NOTIFY".equals(getIntent().getAction())){
    NotificationManager m=getSystemService(NotificationManager.class);
    m.createNotificationChannel(new NotificationChannel("qa","QA",3));
