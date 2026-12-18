@@ -97,8 +97,7 @@ class Policy(private val c:Context) {
     fun emergency(): Intent {
         val dialer=checkNotNull(telecom.defaultDialerPackage)
         check(system(dialer))
-        val supported=c.getSystemService(android.telephony.TelephonyManager::class.java)?.isEmergencyNumber("112")==true
-        return Intent(Intent.ACTION_DIAL,android.net.Uri.parse(if(supported) "tel:112" else "tel:")).setPackage(dialer)
+        return Intent(Intent.ACTION_DIAL,android.net.Uri.parse("tel:112")).setPackage(dialer)
     }
     private fun emergencyPackage()=runCatching {
         emergency().resolveActivity(pm)?.packageName?.takeIf { system(it) }

@@ -3,6 +3,7 @@ package es.safephone.child
 import android.app.ActivityManager
 import android.content.Intent
 import android.os.SystemClock
+import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
@@ -59,6 +60,15 @@ class Cycle {
         until("foreground") { home.hasWindowFocus() }
         if(initial) {
             order("activate",true)
+            check(!p.isLockTaskPermitted("com.android.settings"))
+            main {
+                runCatching { home.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+            SystemClock.sleep(1500)
+            check(p.confirmed())
+            check(test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName) {
+                "System Settings escaped the Lock Task allowlist"
+            }
             val dialer=checkNotNull(ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage)
             main {
                 val intent=p.emergency()
