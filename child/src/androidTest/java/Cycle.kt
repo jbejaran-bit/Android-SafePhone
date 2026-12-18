@@ -1,6 +1,7 @@
 package es.safephone.child
 
 import android.app.ActivityManager
+import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.Settings
@@ -60,7 +61,8 @@ class Cycle {
         until("foreground") { home.hasWindowFocus() }
         if(initial) {
             order("activate",true)
-            check(!p.isLockTaskPermitted("com.android.settings"))
+            val dpm=ctx.getSystemService(DevicePolicyManager::class.java)!!
+            check(!dpm.isLockTaskPermitted("com.android.settings"))
             main {
                 runCatching { home.startActivity(Intent(Settings.ACTION_SETTINGS)) }
             }
