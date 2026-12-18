@@ -23,3 +23,9 @@ Las compilaciones debug admiten depuración y no deben distribuirse en producci�
 - El receptor de arranque intenta reaplicar políticas. La entrada a Lock Task requiere que Inicio esté en primer plano. No se afirma protección antes del primer desbloqueo.
 - Nunca realizar llamadas reales a emergencias para probar. Usar coordinación con laboratorio de telefonía autorizado. Detener la certificación si hay interferencia con accesibilidad o llamadas.
 - Comunicar fallos de forma privada al titular del repositorio, con modelo, versión, perfil, paso y resultado. No adjuntar datos del menor, enlaces privados, QR, registros de llamadas, credenciales ni fotografías.
+
+## Validación de la rama avanzada
+
+La rama `feature/advanced-device-owner-controls` parte del código avanzado de `main`; SafePhone Fácil 0.4 sigue aislado en su propia rama. En esta rama, el intent de emergencia conserva `tel:112` aunque Android no clasifique el número como emergencia. Esto evita abrir un marcador con un URI vacío, pero solo solicita `ACTION_DIAL`: no prueba que una SIM, operador, país o marcador enrute la llamada ni sustituye la opción de emergencia de la pantalla bloqueada.
+
+Se añadió una prueba de emulador que intenta abrir Ajustes del sistema desde Home durante Lock Task y exige que SafePhone siga en primer plano y el bloqueo confirmado. La ejecución previa del workflow Android en `24f2e33349734ecc6ea9df9ff115956dd8803b5a` no contiene estos cambios; no cuenta como validación de esta rama. Hasta ejecutar el workflow Android sobre el commit de esta rama, la nueva prueba y el cambio de intent están **sin verificar**. Incluso con CI verde, siguen pendientes las comprobaciones en hardware real, llamadas de prueba no urgentes coordinadas, la ruta de emergencia sin llamada real y la elegibilidad de aprovisionamiento empresarial.
