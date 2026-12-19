@@ -72,6 +72,22 @@ locked() {
 }
 cycle before
 sign activate primary LOCK
+for i in {1..20}; do
+    adb shell dumpsys activity activities > state.txt
+    if grep -Fq 'android/com.android.internal.app.BlockedAppActivity' state.txt; then
+        adb shell input keyevent KEYCODE_HOME
+        for j in {1..20}; do
+            adb shell dumpsys activity activities > state.txt
+            top=$(grep -F 'topResumedActivity=' state.txt || true)
+            if grep -Fq "$child/es.safephone.child.Home" <<< "$top"; then break; fi
+            sleep 0.1
+        done
+        grep -Fq "$child/es.safephone.child.Home" <<< "$top"
+        break
+    fi
+    kill -0 "$worker" 2>/dev/null || break
+    sleep 0.1
+done
 wait_file readyToReboot
 locked || { grep -Ei "locktask|mResumedActivity" state.txt; exit 1; }
 echo "Dialer opened and returned, Android LOCKED"
