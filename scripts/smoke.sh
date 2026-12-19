@@ -94,6 +94,10 @@ task=$(grep -F 'topResumedActivity=' state.txt | grep -F "$child/es.safephone.ch
 [[ "$task" =~ ^[0-9]+$ ]]
 echo "Rebooted SafePhone Home task id $task"
 cycle after "$task"
+for i in {1..5}; do
+    adb shell input keyevent KEYCODE_HOME
+    sleep 0.2
+done
 sign open primary OPEN
 sign again primary LOCK
 sign recover backup OPEN
