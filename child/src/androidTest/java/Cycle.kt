@@ -92,7 +92,6 @@ class Cycle {
             until("dialer $dialer") { test.uiAutomation.rootInActiveWindow?.packageName?.toString()==dialer }
             mode(true)
             // HOME can create a new Home instance. Check the visible package, not the old window.
-            val ui=test.uiAutomation
             fun returned()=ui.rootInActiveWindow?.packageName?.toString()==ctx.packageName
             repeat(3) {
                 if(!returned()) {
