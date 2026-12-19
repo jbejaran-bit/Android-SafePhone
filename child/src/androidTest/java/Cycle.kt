@@ -46,6 +46,19 @@ class Cycle {
         val activeHome=if(::home.isInitialized) "${home.taskId}/${home.isTaskRoot}" else "not-in-test-process"
         error("Timeout $label, policyLock=${p.locked}, confirmed=${p.confirmed()}, mode=${am.lockTaskModeState}, home=$activeHome")
     }
+    // The accessible window tree can be temporarily null or stale around system
+    // blocked-app dialogs and after reboot. Query ActivityTaskManager directly
+    // to assert the actual resumed activity instead of weakening the allowlist.
+    private fun resumedComponent():String? {
+        val fd=test.uiAutomation.executeShellCommand("dumpsys activity activities")
+        val dump=android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)
+            .bufferedReader().use { it.readText() }
+        val resumed=dump.lineSequence().firstOrNull {
+            it.trimStart().startsWith("topResumedActivity=")
+        } ?: return null
+        return Regex("""\bu\d+\s+([^\s]+/[^\s]+)""").find(resumed)?.groupValues?.get(1)
+    }
+    private fun homeResumed()=resumedComponent()=="${ctx.packageName}/es.safephone.child.Home"
     private fun mode(active:Boolean) {
         until("lock=$active") {
             p.locked==active && am.lockTaskModeState==(if(active) ActivityManager.LOCK_TASK_MODE_LOCKED else ActivityManager.LOCK_TASK_MODE_NONE)
@@ -100,7 +113,7 @@ class Cycle {
             // UiAutomation may have no window snapshot immediately after attaching.
             // Require Home to become observable without starting or resetting its task.
             until("post-reboot Home foreground") {
-                test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName
+                homeResumed()
             }
         }
         if(initial) {
@@ -114,21 +127,21 @@ class Cycle {
             check(p.confirmed())
             val ui=test.uiAutomation
             var foreground:String?=null
-            until("blocked Settings window snapshot") {
-                foreground=ui.rootInActiveWindow?.packageName?.toString()
+            val safeHome="${ctx.packageName}/es.safephone.child.Home"
+            val blocked="android/com.android.internal.app.BlockedAppActivity"
+            until("blocked Settings resumed activity") {
+                foreground=resumedComponent()
                 foreground!=null
             }
-            check(foreground!="com.android.settings") {
+            check(foreground?.substringBefore('/')!="com.android.settings") {
                 "System Settings escaped the Lock Task allowlist"
             }
-            check(foreground==ctx.packageName || foreground=="android") {
-                "Unexpected foreground package after blocked Settings launch: $foreground"
+            check(foreground==safeHome || foreground==blocked) {
+                "Unexpected foreground component after blocked Settings launch: $foreground"
             }
-            if(foreground!=ctx.packageName) {
+            if(foreground==blocked) {
                 ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                until("home after blocked Settings") {
-                    ui.rootInActiveWindow?.packageName?.toString()==ctx.packageName
-                }
+                until("home after blocked Settings") { homeResumed() }
             }
             mode(true)
             val dialer=checkNotNull(ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage)
