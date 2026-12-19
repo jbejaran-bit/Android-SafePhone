@@ -63,6 +63,10 @@ cycle() {
     local task=${2:-}
     local -a args=(-w -e class es.safephone.child.Cycle -e phase "$phase" -e primary "$primary" -e backup "$backup")
     if [[ -n "$task" ]]; then args+=(-e expectedTask "$task"); fi
+    # The post-boot Home is already running inside the locked task. Starting
+    # normal instrumentation force-stops the target process; attach instead.
+    # Preserve the assertions in Cycle: same task, lock state, signed recovery.
+    if [[ "$phase" == after ]]; then args=(--no-restart "${args[@]}"); fi
     adb shell am instrument "${args[@]}" "$child.test/$runner" >cycle.txt &
     worker=$!
 }
@@ -93,7 +97,13 @@ task=$(grep -F 'topResumedActivity=' state.txt | grep -F "$child/es.safephone.ch
     sed -E 's/.* t([0-9]+).*/\1/' | tr -d '\r')
 [[ "$task" =~ ^[0-9]+$ ]]
 echo "Rebooted SafePhone Home task id $task"
+pre_instrument_pid=$(adb shell pidof "$child" | tr -d '\r')
+[[ "$pre_instrument_pid" =~ ^[0-9]+$ ]]
 cycle after "$task"
+wait_file open
+post_instrument_pid=$(adb shell pidof "$child" | tr -d '\r')
+[[ "$pre_instrument_pid" == "$post_instrument_pid" ]] || { echo "Instrumentation restarted locked Home: $pre_instrument_pid -> $post_instrument_pid"; exit 1; }
+echo "Post-reboot instrumentation retained Home process $post_instrument_pid"
 sign open primary OPEN
 sign again primary LOCK
 sign recover backup OPEN
