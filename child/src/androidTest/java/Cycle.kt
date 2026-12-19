@@ -57,8 +57,9 @@ class Cycle {
             check(runCatching { CableEnrollment.enroll(p,second,first) }.isFailure)
             check(p.issues().isEmpty()) { p.issues().joinToString() }
         } else check(p.locked)
-        home=test.startActivitySync(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as Home
+        home=test.startActivitySync(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Home
         until("foreground") { home.hasWindowFocus() }
+        if(!initial) mode(true)
         if(initial) {
             order("activate",true)
             val dpm=ctx.getSystemService(DevicePolicyManager::class.java)!!
