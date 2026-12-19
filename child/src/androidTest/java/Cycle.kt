@@ -23,17 +23,10 @@ class Cycle {
         test.runOnMainSync(task)
         task.get()
     }
-    private fun launchHome():Home {
-        val monitor=test.addMonitor(Home::class.java.name,null,false)
-        try {
-            main {
-                ctx.startActivity(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            return test.waitForMonitorWithTimeout(monitor,5000) as? Home
-                ?: error("SafePhone Home did not launch")
-        } finally {
-            test.removeMonitor(monitor)
-        }
+    private fun activeHome():Home {
+        val task=FutureTask<Home?> { Home.activeInstance }
+        test.runOnMainSync(task)
+        return checkNotNull(task.get()) { "SafePhone Home activity is unavailable" }
     }
     private fun until(label:String,seconds:Int=12,ok:()->Boolean) {
         repeat(seconds*5) {
@@ -69,9 +62,13 @@ class Cycle {
             check(runCatching { CableEnrollment.enroll(p,second,first) }.isFailure)
             check(p.issues().isEmpty()) { p.issues().joinToString() }
         } else check(p.locked)
-        home=launchHome()
+        home=activeHome()
         until("foreground") { home.hasWindowFocus() }
-        if(!initial) mode(true)
+        if(!initial) {
+            mode(true)
+            check(home.isTaskRoot)
+            check(test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName)
+        }
         if(initial) {
             order("activate",true)
             val dpm=ctx.getSystemService(DevicePolicyManager::class.java)!!
