@@ -26,8 +26,11 @@ class Cycle {
     private fun launchHome():Home {
         val monitor=test.addMonitor(Home::class.java.name,null,false)
         try {
+            val intent=if(args.getString("phase")=="after") Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME).addCategory(Intent.CATEGORY_DEFAULT)
+            else Intent(ctx,Home::class.java)
             main {
-                ctx.startActivity(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             return test.waitForMonitorWithTimeout(monitor,5000) as? Home
                 ?: error("SafePhone Home did not launch")
