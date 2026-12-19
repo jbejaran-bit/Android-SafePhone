@@ -11,10 +11,6 @@ import androidx.compose.ui.unit.dp
 import es.safephone.*
 
 class Home : Screen() {
-    companion object {
-        internal var activeInstance: Home? = null
-    }
-
     private val camera = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
         checks=policy.issues()
     }
@@ -71,7 +67,6 @@ class Home : Screen() {
     }
     override fun onResume() {
         super.onResume()
-        activeInstance=this
         active=policy.locked
         runCatching {
             apps=policy.apps()
@@ -82,10 +77,6 @@ class Home : Screen() {
                 if(pending==null) observeLock(false)
             }
         }.onFailure { notice="No se pudo confirmar la protección. Contacta con el adulto." }
-    }
-    override fun onDestroy() {
-        if(activeInstance===this) activeInstance=null
-        super.onDestroy()
     }
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)

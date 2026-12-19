@@ -23,17 +23,24 @@ class Cycle {
         test.runOnMainSync(task)
         task.get()
     }
-    private fun activeHome():Home {
-        val task=FutureTask<Home?> { Home.activeInstance }
-        test.runOnMainSync(task)
-        return checkNotNull(task.get()) { "SafePhone Home activity is unavailable" }
+    private fun launchHome():Home {
+        val monitor=test.addMonitor(Home::class.java.name,null,false)
+        try {
+            main {
+                ctx.startActivity(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return test.waitForMonitorWithTimeout(monitor,5000) as? Home
+                ?: error("SafePhone Home did not launch")
+        } finally {
+            test.removeMonitor(monitor)
+        }
     }
     private fun until(label:String,seconds:Int=12,ok:()->Boolean) {
         repeat(seconds*5) {
             if(ok()) return
             SystemClock.sleep(200)
         }
-        error("Timeout $label, mode="+am.lockTaskModeState)
+        error("Timeout $label, policyLock=${p.locked}, confirmed=${p.confirmed()}, mode=${am.lockTaskModeState}, task=${home.taskId}, taskRoot=${home.isTaskRoot}")
     }
     private fun mode(active:Boolean) {
         until("lock=$active") {
@@ -62,10 +69,15 @@ class Cycle {
             check(runCatching { CableEnrollment.enroll(p,second,first) }.isFailure)
             check(p.issues().isEmpty()) { p.issues().joinToString() }
         } else check(p.locked)
-        home=activeHome()
+        home=launchHome()
         until("foreground") { home.hasWindowFocus() }
         if(!initial) {
             mode(true)
+            val expectedTask=args.getString("expectedTask")?.toIntOrNull()
+                ?: error("Missing expected reboot task id")
+            check(home.taskId==expectedTask) {
+                "Test launched a different task after reboot: expected=$expectedTask actual=${home.taskId}"
+            }
             check(home.isTaskRoot)
             check(test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName)
         }

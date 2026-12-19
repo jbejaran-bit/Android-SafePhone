@@ -59,7 +59,11 @@ sign() {
     echo "Signed $1 by $2"
 }
 cycle() {
-    adb shell am instrument -w -e class es.safephone.child.Cycle -e phase "$1" -e primary "$primary" -e backup "$backup" "$child.test/$runner" >cycle.txt &
+    local phase=$1
+    local task=${2:-}
+    local -a args=(-w -e class es.safephone.child.Cycle -e phase "$phase" -e primary "$primary" -e backup "$backup")
+    if [[ -n "$task" ]]; then args+=(-e expectedTask "$task"); fi
+    adb shell am instrument "${args[@]}" "$child.test/$runner" >cycle.txt &
     worker=$!
 }
 locked() {
@@ -85,7 +89,11 @@ adb shell wm dismiss-keyguard
 for i in {1..40}; do if locked; then break; fi; sleep 2; done
 locked || { grep -Ei 'locktask|mResumedActivity' state.txt; exit 1; }
 echo "Android LOCKED again after reboot before instrumentation"
-cycle after
+task=$(grep -F 'topResumedActivity=' state.txt | grep -F "$child/es.safephone.child.Home" |
+    sed -E 's/.* t([0-9]+).*/\1/' | tr -d '\r')
+[[ "$task" =~ ^[0-9]+$ ]]
+echo "Rebooted SafePhone Home task id $task"
+cycle after "$task"
 sign open primary OPEN
 sign again primary LOCK
 sign recover backup OPEN
