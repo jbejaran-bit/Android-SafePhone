@@ -23,14 +23,18 @@ class Cycle {
         test.runOnMainSync(task)
         task.get()
     }
-    private fun launchHome():Home {
+    private fun launchHome(taskId:Int?):Home {
         val monitor=test.addMonitor(Home::class.java.name,null,false)
         try {
-            val intent=if(args.getString("phase")=="after") Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME).addCategory(Intent.CATEGORY_DEFAULT)
-            else Intent(ctx,Home::class.java)
+            val intent=Intent(ctx,Home::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             main {
-                ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if(taskId==null) ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                else {
+                    val task=am.appTasks.singleOrNull { it.taskInfo.id==taskId }
+                    checkNotNull(task) { "Locked SafePhone task $taskId disappeared" }
+                        .startActivity(ctx,intent,null)
+                }
             }
             return test.waitForMonitorWithTimeout(monitor,5000) as? Home
                 ?: error("SafePhone Home did not launch")
@@ -72,12 +76,13 @@ class Cycle {
             check(runCatching { CableEnrollment.enroll(p,second,first) }.isFailure)
             check(p.issues().isEmpty()) { p.issues().joinToString() }
         } else check(p.locked)
-        home=launchHome()
+        val expectedTask=if(initial) null else args.getString("expectedTask")?.toIntOrNull()
+            ?: error("Missing expected reboot task id")
+        home=launchHome(expectedTask)
         until("foreground") { home.hasWindowFocus() }
         if(!initial) {
             mode(true)
-            val expectedTask=args.getString("expectedTask")?.toIntOrNull()
-                ?: error("Missing expected reboot task id")
+            checkNotNull(expectedTask)
             check(home.taskId==expectedTask) {
                 "Test launched a different task after reboot: expected=$expectedTask actual=${home.taskId}"
             }
