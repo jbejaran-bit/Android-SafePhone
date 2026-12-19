@@ -68,9 +68,21 @@ class Cycle {
             }
             SystemClock.sleep(1500)
             check(p.confirmed())
-            check(test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName) {
+            val ui=test.uiAutomation
+            val foreground=ui.rootInActiveWindow?.packageName?.toString()
+            check(foreground!="com.android.settings") {
                 "System Settings escaped the Lock Task allowlist"
             }
+            check(foreground==ctx.packageName || foreground=="android") {
+                "Unexpected foreground package after blocked Settings launch: $foreground"
+            }
+            if(foreground!=ctx.packageName) {
+                ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                until("home after blocked Settings") {
+                    ui.rootInActiveWindow?.packageName?.toString()==ctx.packageName
+                }
+            }
+            mode(true)
             val dialer=checkNotNull(ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage)
             main {
                 val intent=p.emergency()
