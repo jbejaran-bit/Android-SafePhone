@@ -97,7 +97,11 @@ class Cycle {
         } else {
             checkNotNull(expectedTask) { "Missing expected reboot task id" }
             mode(true)
-            check(test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName)
+            // UiAutomation may have no window snapshot immediately after attaching.
+            // Require Home to become observable without starting or resetting its task.
+            until("post-reboot Home foreground") {
+                test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName
+            }
         }
         if(initial) {
             order("activate",true)
@@ -109,7 +113,11 @@ class Cycle {
             SystemClock.sleep(1500)
             check(p.confirmed())
             val ui=test.uiAutomation
-            val foreground=ui.rootInActiveWindow?.packageName?.toString()
+            var foreground:String?=null
+            until("blocked Settings window snapshot") {
+                foreground=ui.rootInActiveWindow?.packageName?.toString()
+                foreground!=null
+            }
             check(foreground!="com.android.settings") {
                 "System Settings escaped the Lock Task allowlist"
             }
