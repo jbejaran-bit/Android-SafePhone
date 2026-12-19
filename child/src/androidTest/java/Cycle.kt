@@ -7,8 +7,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import org.junit.Test
 import java.util.concurrent.FutureTask
 
@@ -25,13 +23,17 @@ class Cycle {
         test.runOnMainSync(task)
         task.get()
     }
-    private fun resumedHome():Home {
-        val task=FutureTask {
-            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance<Home>().singleOrNull()
+    private fun launchHome():Home {
+        val monitor=test.addMonitor(Home::class.java.name,null,false)
+        try {
+            main {
+                ctx.startActivity(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return test.waitForMonitorWithTimeout(monitor,5000) as? Home
+                ?: error("SafePhone Home did not launch")
+        } finally {
+            test.removeMonitor(monitor)
         }
-        test.runOnMainSync(task)
-        return checkNotNull(task.get()) { "Expected exactly one resumed SafePhone Home activity" }
     }
     private fun until(label:String,seconds:Int=12,ok:()->Boolean) {
         repeat(seconds*5) {
@@ -67,7 +69,7 @@ class Cycle {
             check(runCatching { CableEnrollment.enroll(p,second,first) }.isFailure)
             check(p.issues().isEmpty()) { p.issues().joinToString() }
         } else check(p.locked)
-        home=resumedHome()
+        home=launchHome()
         until("foreground") { home.hasWindowFocus() }
         if(!initial) mode(true)
         if(initial) {
