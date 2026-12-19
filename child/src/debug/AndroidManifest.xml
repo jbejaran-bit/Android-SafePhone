@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission
+        android:name="${applicationId}.permission.LAB_CONTROL"
+        android:protectionLevel="signature"/>
+    <application>
+        <receiver
+            android:name=".LabControl"
+            android:exported="true"
+            android:permission="${applicationId}.permission.LAB_CONTROL"/>
+    </application>
+</manifest>

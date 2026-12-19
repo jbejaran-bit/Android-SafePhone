@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="es.safephone.child.lab.permission.LAB_CONTROL"/>
+</manifest>

@@ -18,23 +18,19 @@ class Cycle {
     private val am=ctx.getSystemService(ActivityManager::class.java)!!
     private val dir=ctx.filesDir
     private lateinit var home:Home
+    private val expectedTask=args.getString("expectedTask")?.toIntOrNull()
     private fun main(block:()->Unit) {
         val task=FutureTask<Unit> { block() }
         test.runOnMainSync(task)
         task.get()
     }
-    private fun launchHome(taskId:Int?):Home {
+    private fun launchHome():Home {
         val monitor=test.addMonitor(Home::class.java.name,null,false)
         try {
             val intent=Intent(ctx,Home::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             main {
-                if(taskId==null) ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                else {
-                    val task=am.appTasks.singleOrNull { it.taskInfo.id==taskId }
-                    checkNotNull(task) { "Locked SafePhone task $taskId disappeared" }
-                        .startActivity(ctx,intent,null)
-                }
+                ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             return test.waitForMonitorWithTimeout(monitor,5000) as? Home
                 ?: error("SafePhone Home did not launch")
@@ -47,7 +43,8 @@ class Cycle {
             if(ok()) return
             SystemClock.sleep(200)
         }
-        error("Timeout $label, policyLock=${p.locked}, confirmed=${p.confirmed()}, mode=${am.lockTaskModeState}, task=${home.taskId}, taskRoot=${home.isTaskRoot}")
+        val activeHome=if(::home.isInitialized) "${home.taskId}/${home.isTaskRoot}" else "not-in-test-process"
+        error("Timeout $label, policyLock=${p.locked}, confirmed=${p.confirmed()}, mode=${am.lockTaskModeState}, home=$activeHome")
     }
     private fun mode(active:Boolean) {
         until("lock=$active") {
@@ -56,14 +53,32 @@ class Cycle {
     }
     private fun order(step:String,lock:Boolean) {
         val reply=dir.resolve("$step.reply")
+        val request=dir.resolve(step)
+        val task=dir.resolve("$step.task")
+        val done=dir.resolve("$step.done")
+        val failure=dir.resolve("$step.error")
         reply.delete()
-        main {
-            home.begin()
-            check(home.qr.split('.')[2]==if(lock) "LOCK" else "OPEN")
-            dir.resolve("$step.tmp").apply { writeText(home.qr); check(renameTo(dir.resolve(step))) }
+        request.delete()
+        task.delete()
+        done.delete()
+        failure.delete()
+        ctx.sendBroadcast(Intent(ctx,LabControl::class.java).setAction(LabControl.ACTION_BEGIN)
+            .putExtra("step",step))
+        until(step) { request.exists() || failure.exists() }
+        check(!failure.exists()) { failure.readText() }
+        val qr=request.readText().trim()
+        check(qr.split('.')[2]==if(lock) "LOCK" else "OPEN")
+        if(expectedTask!=null) {
+            check(task.readText().toInt()==expectedTask) {
+                "Home action ran in task ${task.readText()}, expected $expectedTask"
+            }
         }
         until(step,95) { reply.exists() }
-        main { home.receive(reply.readText().trim()) }
+        ctx.sendBroadcast(Intent(ctx,LabControl::class.java).setAction(LabControl.ACTION_RECEIVE)
+            .putExtra("step",step))
+        until("$step response") { done.exists() || failure.exists() }
+        check(!failure.exists()) { failure.readText() }
+        check(done.readText()=="received")
         mode(lock)
     }
     @Test fun cycle() {
@@ -76,17 +91,12 @@ class Cycle {
             check(runCatching { CableEnrollment.enroll(p,second,first) }.isFailure)
             check(p.issues().isEmpty()) { p.issues().joinToString() }
         } else check(p.locked)
-        val expectedTask=if(initial) null else args.getString("expectedTask")?.toIntOrNull()
-            ?: error("Missing expected reboot task id")
-        home=launchHome(expectedTask)
-        until("foreground") { home.hasWindowFocus() }
-        if(!initial) {
+        if(initial) {
+            home=launchHome()
+            until("foreground") { home.hasWindowFocus() }
+        } else {
+            checkNotNull(expectedTask) { "Missing expected reboot task id" }
             mode(true)
-            checkNotNull(expectedTask)
-            check(home.taskId==expectedTask) {
-                "Test launched a different task after reboot: expected=$expectedTask actual=${home.taskId}"
-            }
-            check(home.isTaskRoot)
             check(test.uiAutomation.rootInActiveWindow?.packageName?.toString()==ctx.packageName)
         }
         if(initial) {
