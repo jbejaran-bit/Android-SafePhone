@@ -104,6 +104,9 @@ wait_file open
 post_instrument_pid=$(adb shell pidof "$child" | tr -d '\r')
 [[ "$pre_instrument_pid" == "$post_instrument_pid" ]] || { echo "Instrumentation restarted locked Home: $pre_instrument_pid -> $post_instrument_pid"; exit 1; }
 echo "Post-reboot instrumentation retained Home process $post_instrument_pid"
+locked || { echo "Lock Task lost before signed unlock"; exit 1; }
+grep -F "topResumedActivity=" state.txt | grep -F "$child/es.safephone.child.Home" | grep -Eq " t${task}([ }]|$)" || { echo "Rebooted Home task not foreground before signed unlock"; exit 1; }
+echo "Confirmed locked foreground task $task before signed unlock"
 sign open primary OPEN
 sign again primary LOCK
 sign recover backup OPEN
