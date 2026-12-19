@@ -7,6 +7,8 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.Test
 import java.util.concurrent.FutureTask
 
@@ -22,6 +24,14 @@ class Cycle {
         val task=FutureTask<Unit> { block() }
         test.runOnMainSync(task)
         task.get()
+    }
+    private fun resumedHome():Home {
+        val task=FutureTask {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<Home>().singleOrNull()
+        }
+        test.runOnMainSync(task)
+        return checkNotNull(task.get()) { "Expected exactly one resumed SafePhone Home activity" }
     }
     private fun until(label:String,seconds:Int=12,ok:()->Boolean) {
         repeat(seconds*5) {
@@ -57,7 +67,7 @@ class Cycle {
             check(runCatching { CableEnrollment.enroll(p,second,first) }.isFailure)
             check(p.issues().isEmpty()) { p.issues().joinToString() }
         } else check(p.locked)
-        home=test.startActivitySync(Intent(ctx,Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as Home
+        home=resumedHome()
         until("foreground") { home.hasWindowFocus() }
         if(!initial) mode(true)
         if(initial) {
