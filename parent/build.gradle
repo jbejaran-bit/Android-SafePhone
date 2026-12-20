@@ -10,7 +10,7 @@ android.buildTypes {
         initWith release
         applicationIdSuffix ".pilot"
         versionNameSuffix "-pilot"
-        signingConfig signingConfigs.debug
+        signingConfig project.android.signingConfigs.debug
         debuggable false
         matchingFallbacks = ['release']
     }
