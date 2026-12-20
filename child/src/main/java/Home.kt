@@ -99,6 +99,7 @@ class Home : Screen() {
                     Text("Emergencias")
                 }
             }) {
+                if (!active && !policy.ready) VariantPanel(this@Home,policy)
                 apps.entries.chunked(2).forEach { row ->
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         row.forEach { (name,pkg) ->
@@ -112,9 +113,13 @@ class Home : Screen() {
                 Text("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
                 if(!active) {
                     Text("Sin restricciones · solo pruebas")
+                    if (packageName=="es.safephone.child.pilot") {
+                        val missing=apps.filterValues { it==null }.keys
+                        if(missing.isNotEmpty()) Text("No disponibles: "+missing.joinToString())
+                    }
                     checks.forEach { Text(it) }
-                    VariantPanel(this@Home,policy)
-                    if(policy.ready && checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    if (policy.ready) VariantPanel(this@Home,policy)
+                    if((policy.ready || policy.owner) && checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                         OutlinedButton(onClick={camera.launch(android.Manifest.permission.CAMERA)}) { Text("Permitir lectura de QR") }
                     if(checks.isEmpty() && policy.ready) {
                         Text("Antes de activar, verifica llamadas, marcador de emergencia sin llamar, accesibilidad y cámara para leer QR. La versión de publicación desactiva la depuración USB.")
@@ -122,6 +127,7 @@ class Home : Screen() {
                     }
                 }
                 if(policy.ready) {
+                    if (active && packageName=="es.safephone.child.pilot") Text("Piloto supervisado · USB habilitado")
                     Text("Familia · "+policy.id.take(10))
                     OutlinedButton(enabled=active || (tested && checks.isEmpty()),onClick={attempt { begin() }}) {
                         Text(if(active) "Solicitar desbloqueo" else "Solicitar activación")

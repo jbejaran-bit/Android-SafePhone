@@ -19,6 +19,20 @@ check_screen() {
 }
 check_screen "$parent/.Family" "Mi familia"
 check_screen "$home" "Emergencias"
+pilot=es.safephone.child.pilot
+adb install -t child/build/outputs/apk/pilot/child-pilot.apk
+adb install parent/build/outputs/apk/pilot/parent-pilot.apk
+check_screen "es.safephone.parent.pilot/es.safephone.parent.Family" "Leer prueba o solicitud"
+check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
+adb shell dpm set-device-owner "$pilot/es.safephone.child.Admin"
+adb shell am force-stop "$pilot"
+check_screen "$pilot/es.safephone.child.Home" "Escanear clave del adulto principal"
+adb shell dpm remove-active-admin "$pilot/es.safephone.child.Admin"
+adb shell am force-stop "$pilot"
+check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
+adb uninstall "$pilot"
+adb uninstall es.safephone.parent.pilot
+echo "Pilot startup, owner enrollment and supervised removal verified"
 adb shell dpm set-device-owner "$child/es.safephone.child.Admin"
 adb shell am force-stop "$child"
 check_screen "$home" "Falta vinculación por QR"

@@ -15,6 +15,8 @@ import org.json.JSONObject
 class Family : Screen() {
     private val store by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
     private val prefs by lazy { getSharedPreferences("family",MODE_PRIVATE) }
+    private val pilot get()=packageName=="es.safephone.parent.pilot"
+    private var proof by mutableStateOf(false)
     private val alias="safephone-v1"
     private var request by mutableStateOf("")
     private var backup by mutableStateOf("")
@@ -56,32 +58,50 @@ class Family : Screen() {
         current=id
         notice="Código de instalación privado. Compara el identificador ${id.take(10)} en ambos teléfonos."
     }
-    private fun review(q:String,remote:Boolean) {
+    private fun review(code:String,remote:Boolean) {
         qr=""
-        val action=Wire.checkRequest(q)
+        val pairing=pilot && !remote && code.startsWith("PAIR.")
+        val q=code
+        val action=if(pairing) {
+            require(Wire.validId(q.removePrefix("PAIR.")))
+            "PAIR"
+        } else Wire.checkRequest(q)
         val id=q.split('.')[1]
         require(!remote || id==current)
+        proof=pairing
         request=q
+        if(pairing) {
+            notice="Prueba de vinculación · Solo firma el código que ves en el móvil de prueba."
+            return
+        }
         notice="Teléfono ${id.take(10)} · " + if(action=="OPEN") "Retirar todas las restricciones" else "Activar restricciones"
     }
     private fun authorize(q:String) {
-        Wire.checkRequest(q)
+        if(proof) require(pilot && q.startsWith("PAIR.") && Wire.validId(q.removePrefix("PAIR."))) else Wire.checkRequest(q)
         val signature=Signature.getInstance("SHA256withECDSA")
         signature.initSign(store.getKey(alias,null) as PrivateKey)
-        val opening=q.split('.')[2]=="OPEN"
+        val pairing=proof
+        val opening=!pairing && q.split('.')[2]=="OPEN"
         BiometricPrompt.Builder(this)
-            .setTitle(if(opening) "Retirar restricciones" else "Activar restricciones")
+            .setTitle(if(pairing) "Verificar mi clave" else if(opening) "Retirar restricciones" else "Activar restricciones")
             .setSubtitle("SafePhone · "+q.split('.')[1].take(10))
             .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build()
             .authenticate(BiometricPrompt.CryptoObject(signature),CancellationSignal(),mainExecutor,
                 object:BiometricPrompt.AuthenticationCallback(){
                     override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult) {
                         attempt {
-                            check(q==request)
+                            check(q==request && pairing==proof)
                             val signer=result.cryptoObject!!.signature!!
-                            val answer=signedResponse(q,signer)
+                            val answer=if(pairing) {
+                                signer.update(q.toByteArray())
+                                q+"."+Wire.encode(signer.sign())
+                            } else signedResponse(q,signer)
                             request=""
                             qr=answer
+                            if(pairing) {
+                                notice="Lee esta firma en el teléfono de prueba. Aún no se ha activado el bloqueo."
+                                return@attempt
+                            }
                             notice="Escanea la firma desde el móvil del menor antes de que caduque la solicitud."
                             val host=prefs.getString("server","").orEmpty()
                             if(host.isNotEmpty() && q.split('.')[1]==current)
@@ -100,11 +120,12 @@ class Family : Screen() {
                 if(current.isNotBlank()) Text("Último teléfono · "+current.take(10))
                 if(request.isNotEmpty()) {
                     Button(onClick={attempt { authorize(request) }}) {
-                        Text(if(request.split('.')[2]=="OPEN") "Autorizar desbloqueo" else "Autorizar bloqueo")
+                        Text(if(proof) "Firmar prueba de vinculación" else if(request.split('.')[2]=="OPEN") "Autorizar desbloqueo" else "Autorizar bloqueo")
                     }
                     TextButton(onClick={request="";notice=""}) { Text("Cancelar") }
                 } else {
-                    Button(onClick={scan { review(it,false) }}) { Text("Leer solicitud del teléfono") }
+                    if(pilot) Text("Piloto por USB · Sin restablecimiento. Cada adulto debe mostrar su clave y firmar una prueba en su propio móvil.")
+                    Button(onClick={scan { review(it,false) }}) { Text(if(pilot) "Leer prueba o solicitud" else "Leer solicitud del teléfono") }
                     val host=prefs.getString("server","").orEmpty()
                     if(host.isNotEmpty() && current.isNotEmpty())
                         OutlinedButton(onClick={exchange(host,current,"request"){review(it,true)}}) { Text("Consultar solicitud remota") }
@@ -112,6 +133,7 @@ class Family : Screen() {
                     Text("Recuperación",style=MaterialTheme.typography.titleLarge)
                     Text("En otro móvil adulto con bloqueo de pantalla, muestra su clave y guárdalo en un lugar seguro.")
                     OutlinedButton(onClick={attempt { qr="KEY."+publicKey() }}) { Text("Mostrar mi clave pública") }
+                    if (!pilot) {
                     Text("Preparar teléfono",style=MaterialTheme.typography.titleLarge)
                     Text("Solo laboratorio. El restablecimiento borra los datos. Verifica una copia restaurable, contraseñas y acceso a las cuentas. No uses el móvil habitual.")
                     OutlinedButton(onClick={scan { require(it.startsWith("KEY.")); Wire.key(it.drop(4)); backup=it.drop(4) }}) {
@@ -123,6 +145,7 @@ class Family : Screen() {
                     FilterChip(confirmed,{confirmed=!confirmed},{Text("He verificado mi copia y la recuperación")})
                     Button(enabled=confirmed && backup.isNotEmpty(),onClick={attempt { provision() }}) { Text("Crear QR de instalación") }
                     Text("En la bienvenida del dispositivo de prueba, toca seis veces el fondo y escanea el QR. Configura WhatsApp y prueba las llamadas antes de activar.")
+                    }
                 }
             }
         }

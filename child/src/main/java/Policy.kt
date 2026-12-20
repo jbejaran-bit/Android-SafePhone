@@ -108,6 +108,10 @@ class Policy(private val c:Context) {
         if(c.checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             add("Autoriza la cámara para poder leer firmas sin internet")
         if(emergencyPackage()==null) add("Sin marcador de emergencia confirmado")
+        if(c.packageName=="es.safephone.child.pilot") {
+            val available=apps()
+            for(name in listOf("Llamadas","SMS")) if(available[name]==null) add("Revisar $name")
+        }
         if(requireAllApps()) apps().filterValues { it==null }.keys.forEach { add("Revisar $it") }
     }
     private val restrictions=applicable(listOf(DISALLOW_SAFE_BOOT,DISALLOW_FACTORY_RESET,DISALLOW_INSTALL_APPS,

@@ -4,3 +4,14 @@ dependencies {
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }
 android.buildTypes.debug.applicationIdSuffix = ".lab"
+
+android.buildTypes {
+    pilot {
+        initWith release
+        applicationIdSuffix ".pilot"
+        versionNameSuffix "-pilot"
+        signingConfig signingConfigs.debug
+        debuggable false
+        matchingFallbacks = ['release']
+    }
+}

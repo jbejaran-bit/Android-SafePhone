@@ -24,3 +24,23 @@ for lab in (True,False):
             assert (marker in dex)==lab,marker
         assert b'Les/safephone/child/Cycle;' not in dex
     print(package,"lab enrollment and control receiver present:",lab)
+
+for module in ("child","parent"):
+    apk=Path(module)/"build/outputs/apk/pilot"/(module+"-pilot.apk")
+    tools=aapt.parent
+    subprocess.run([tools/"apksigner","verify",apk],check=True)
+    info=subprocess.check_output([aapt,"dump","badging",apk],text=True)
+    manifest=subprocess.check_output([aapt,"dump","xmltree",apk,"AndroidManifest.xml"],text=True)
+    assert ("package: name='es.safephone."+module+".pilot'") in info
+    assert "application-debuggable" not in info
+    if module=="child":
+        assert re.search(r"android:testOnly.*0xffffffff",manifest)
+        assert "LabControl" not in manifest
+        with zipfile.ZipFile(apk) as z:
+            code=b"".join(z.read(n) for n in z.namelist() if re.fullmatch(r'classes\d*\.dex',n))
+            assert b'Les/safephone/child/Pairing;' in code
+            assert b'Les/safephone/child/LabControl;' not in code
+            assert b'Les/safephone/child/CableEnrollment;' not in code
+    print("Verified signed pilot",module)
+with zipfile.ZipFile(base/"release/child-release-unsigned.apk") as z:
+    assert all(b'Les/safephone/child/Pairing;' not in z.read(n) for n in z.namelist() if n.endswith(".dex"))

@@ -20,13 +20,18 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - run: python3 -m unittest discover -s relay -v
-      - run: bash scripts/integration.sh assembleDebugAndroidTest :child:assembleRelease lintDebug
+      - run: bash scripts/integration.sh assembleDebugAndroidTest :child:assembleRelease lintDebug assemblePilot testPilotUnitTest lintPilot
       - run: bash scripts/verify-apks.sh
       - run: python3 scripts/check-release.py
       - uses: actions/upload-artifact@v4
         with:
           name: SafePhone-lab
           path: '*/build/outputs/apk/debug/*.apk'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SafePhone-hardware-pilot
+          path: '*/build/outputs/apk/pilot/*.apk'
+          if-no-files-found: error
       - name: Android 35 smoke test
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: |
