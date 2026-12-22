@@ -8,6 +8,25 @@ The child app provides a restricted launcher. A separate parent app signs reques
 
 The hardware pilot is an experimental branch. It has a separate history and may lack fixes on main.
 
+## Emergency access design
+
+Emergency access must never depend on one app. SafePhone collects every enabled **system** package that resolves `ACTION_DIAL tel:112`, ranked default dialer first, then known dialers, then any other system handler. All of those packages are allowlisted in Lock Task, and SafePhone refuses to lock if none resolve. The emergency button opens the best candidate with `ACTION_DIAL`, so the user always sees the dialer and confirms any call — SafePhone never places a call itself. If no candidate resolves, it falls back to a generic unpinned `ACTION_DIAL` instead of failing. Verify the emergency UI **without placing a test emergency call**. See PR #2 (merge `c1f18eef`) and [test results](TEST_RESULTS.md).
+
+## Emulator smoke test (disposable emulator only)
+
+`scripts/smoke.sh` changes the Device Owner of the attached emulator — never run it on a personal phone.
+
+1. Boot a disposable API 35 emulator (`google_apis`, x86_64) and confirm `adb get-serialno` reports an `emulator-*` device.
+2. Build the debug and instrumented APKs (see Reproducción below).
+3. Run `bash scripts/smoke.sh`.
+4. Expected: both apps open, Device Owner is set on the empty emulator, `OwnerTest`, `EmergencyTest` and `Cycle` each report `OK (1 test)`, the dialer opens and returns while Android is LOCKED, the device is LOCKED again after reboot, and signed recovery clears restrictions. No real call is placed.
+
+CI runs the same script on a KVM-accelerated API 35 emulator (see TEST_RESULTS.md).
+
+## Known limits
+
+Lab prototype: no physical-device/OEM validation yet, no automatic key revocation (a lost parent phone stays authorized until reprovisioning), and the relay is an optional in-memory mailbox with no hosted service. Details: [SECURITY.md](SECURITY.md), [COMPATIBILITY.md](COMPATIBILITY.md), [TEST_RESULTS.md](TEST_RESULTS.md).
+
 ## Guía de laboratorio
 
 Prototipo de laboratorio. Los APK de depuración son instalables para evaluación. **No activar en un teléfono de uso real ni borrar datos para probarlo.** Aún no se ha validado la continuidad de las llamadas, la accesibilidad ni la recuperación en hardware.
