@@ -20,16 +20,17 @@ check_screen() {
 check_screen "$parent/.Family" "Mi familia"
 check_screen "$home" "Emergencias"
 pilot=es.safephone.child.pilot
-adb install -t child/build/outputs/apk/pilot/child-pilot.apk
+python3 pilot/emulator.py comprobar
+python3 pilot/emulator.py instalar
 adb install parent/build/outputs/apk/pilot/parent-pilot.apk
 check_screen "es.safephone.parent.pilot/es.safephone.parent.Family" "Leer prueba o solicitud"
 check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
 adb shell dpm list-owners
-adb shell dpm set-device-owner "$pilot/es.safephone.child.Admin"
+python3 pilot/emulator.py preparar
 adb shell am force-stop "$pilot"
 check_screen "$pilot/es.safephone.child.Home" "Escanear clave del adulto principal"
 adb shell dpm list-owners
-adb shell dpm remove-active-admin "$pilot/es.safephone.child.Admin"
+python3 pilot/emulator.py retirar
 adb shell am force-stop "$pilot"
 check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
 adb uninstall "$pilot"

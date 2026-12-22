@@ -27,10 +27,15 @@ jobs:
         with:
           name: SafePhone-lab
           path: '*/build/outputs/apk/debug/*.apk'
+      - name: Package supervised pilot
+        run: |
+          mkdir kit
+          cp */build/outputs/apk/pilot/*.apk pilot/LEEME.txt pilot/piloto.py kit/
+          (cd kit && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: SafePhone-hardware-pilot
-          path: '*/build/outputs/apk/pilot/*.apk'
+          path: kit/
           if-no-files-found: error
       - name: Android 35 smoke test
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -45,3 +50,13 @@ jobs:
           arch: x86_64
           target: google_apis
           script: bash scripts/smoke.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s pilot -v

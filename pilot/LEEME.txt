@@ -1,0 +1,73 @@
+SAFEPHONE PILOTO | Ensayo supervisado por USB y QR
+===================================================
+
+Primero prueba solo las pantallas. No es un producto para un menor ni para un móvil habitual.
+Usa tres Android 12 o superior: uno de prueba vacío y dos para los adultos, ambos con bloqueo
+de pantalla. No uses cuentas ni datos personales de un menor. No restablezcas ningún teléfono.
+Conserva otro teléfono operativo para comunicarte y el ordenador autorizado para recuperar el equipo.
+No mezcles APK de compilaciones distintas. El certificado del laboratorio puede cambiar.
+
+1. Preparar Windows
+Extrae el ZIP en una carpeta nueva. Necesitas Python 3.9 o posterior con el comando py
+(https://www.python.org/downloads/windows/) y las Platform-Tools oficiales de Google
+(https://developer.android.com/tools/releases/platform-tools). Extrae la carpeta platform-tools
+junto a piloto.py, de modo que exista platform-tools\adb.exe. No uses ejecutables de terceros.
+Abre PowerShell en esa carpeta. Conecta solo el móvil vacío por cable de datos y autoriza
+depuración USB únicamente para este PC de confianza. No uses depuración inalámbrica.
+No compartas códigos QR, identificadores completos ni fotos de las pantallas.
+
+2. Primera prueba, sin administrar
+Ejecuta    py -3 piloto.py comprobar
+Es una consulta. Si falla, detente. Android o el fabricante pueden impedir el alta.
+No elimines cuentas ni perfiles para continuar. Usa otro terminal sin datos ni administración.
+Ejecuta    py -3 piloto.py instalar
+Comprueba modelo y últimos dígitos antes de confirmar. Se instala solo child-pilot.apk.
+Abre SafePhone Piloto. Es normal que indique «Falta Device Owner».
+Comprueba qué aplicaciones reconoce, la cámara, la cobertura y llamadas ordinarias a un adulto
+que haya aceptado la prueba. El botón Emergencias puede rellenar el 112. No pulses llamar.
+Instala parent-pilot.apk en cada móvil adulto únicamente desde este kit. No cambies controles
+de seguridad para forzar la instalación. Comprueba que Familia Piloto muestra su clave pública.
+Si algo falla, termina aquí. No se ha concedido administración en este paso.
+
+3. Ensayar la salida ANTES del bloqueo
+Solo en un terminal vacío dedicado a la prueba, sin cuentas, perfil de trabajo ni otros usuarios.
+Ejecuta    py -3 piloto.py preparar
+Este paso otorga control de administrador completo (Device Owner). Todavía no bloquea.
+Vuelve a abrir la app. Debe pedir la clave principal. No la escanees aún.
+Ejecuta    py -3 piloto.py retirar
+Comprueba que se ha retirado el administrador, que Ajustes funciona y que puedes desinstalar
+SafePhone Piloto. Desinstálalo manualmente. Si no funciona, no sigas y conserva el PC autorizado.
+Si todo fue bien, repite instalar y preparar. No desactives la depuración hasta terminar el ensayo.
+
+4. Vincular en persona
+En Familia Piloto del adulto principal, pulsa Mostrar mi clave pública. En el móvil de prueba
+pulsa Escanear clave del adulto principal. Permite la cámara. En Familia, oculta la clave y
+pulsa Leer prueba o solicitud. Lee el QR del móvil de prueba, pulsa Firmar prueba de vinculación
+y autentícate. Desde el móvil de prueba pulsa Leer firma de prueba y escanea la respuesta.
+Repite con el segundo adulto y otro móvil. Cada prueba dura dos minutos. Si caduca, vuelve a leer
+la clave. Pulsa Vincular a los dos adultos. Vincular no inicia el bloqueo.
+El piloto utiliza QR presenciales. No hay servidor remoto configurado ni revocación automática.
+Ambos adultos tienen los mismos derechos. No desinstales Familia ni cambies sus credenciales
+durante la prueba. Una clave perdida puede seguir autorizada.
+
+5. Prueba opcional de bloqueo supervisado
+Solo si las dos firmas, la retirada, la lectura de QR y las comunicaciones se han comprobado.
+Marca las comprobaciones, pulsa Solicitar activación y lee la solicitud con Familia Piloto.
+Verifica la acción y el identificador de familia. Firma y lee la respuesta con el móvil de prueba.
+Prueba primero Solicitar desbloqueo con el adulto de reserva. La firma libera las restricciones
+pero mantiene Device Owner. Repite con el principal. Si hay problemas, termina el ensayo.
+Prueba un reinicio solo después de comprobar ambos desbloqueos. Verifica Inicio y las apps
+tras desbloquear Android. Revisa Ajustes, notificaciones, enlaces, llamadas ordinarias y SMS.
+Nunca hagas llamadas a emergencias para probar. No se ha validado el servicio de emergencia.
+Anota modelo, Android, parche y resultado sin datos personales. Repite por modelo si dispones
+de Pixel, Samsung o Xiaomi. No se garantiza compatibilidad con ningún fabricante.
+
+6. Terminar y recuperar
+Solicita desbloqueo y firma con cualquiera de los dos adultos. Luego ejecuta
+    py -3 piloto.py retirar
+Si falla la firma, intenta retirar desde el mismo PC autorizado. Es una vía de recuperación
+de prueba, no una garantía de salida si Android ya no admite ADB. Si falla, no borres datos,
+no entregues el terminal y consulta al fabricante. Comprueba Inicio, Ajustes y teléfono.
+Desinstala el piloto y desactiva la depuración USB y las autorizaciones al acabar.
+El piloto permite ADB, modo seguro y restablecimiento. No protege contra quien controle el PC.
+La galería, cámara, WhatsApp y calculadora pueden faltar. No se filtra contenido dentro de apps.
