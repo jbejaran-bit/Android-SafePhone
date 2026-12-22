@@ -1,6 +1,16 @@
-# SafePhone · Android 0.1
+# SafePhone · Android parental controls prototype
 
-Prototipo privado para laboratorio. Los APK de depuración son instalables para evaluación. **No activar en un teléfono de uso real ni borrar datos para probarlo.** Aún no se ha validado la continuidad de las llamadas, la accesibilidad ni la recuperación en hardware.
+**Lab evaluation only.** Emergency access, accessibility and recovery still require physical-device testing. Use an emulator or a dedicated test device.
+
+The child app provides a restricted launcher. A separate parent app signs requests with a key in Android Keystore. The child app checks authorization before applying a change. The two apps can exchange requests by QR code without a hosted service.
+
+[Recorded test results](TEST_RESULTS.md) · [Security design](SECURITY.md) · [Emergency dialer fallback](https://github.com/jbejaran-bit/Android-SafePhone/commit/c1f18eef5172151bcd4469ecae88810cf9dcd2b1) · [Hardware pilot branch](https://github.com/jbejaran-bit/Android-SafePhone/tree/feature/advanced-hardware-pilot)
+
+The hardware pilot is an experimental branch. It has a separate history and may lack fixes on main.
+
+## Guía de laboratorio
+
+Prototipo de laboratorio. Los APK de depuración son instalables para evaluación. **No activar en un teléfono de uso real ni borrar datos para probarlo.** Aún no se ha validado la continuidad de las llamadas, la accesibilidad ni la recuperación en hardware.
 
 | Módulo | Función |
 | --- | --- |
