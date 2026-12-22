@@ -11,11 +11,16 @@ adb install child/build/outputs/apk/androidTest/debug/child-debug-androidTest.ap
 adb install parent/build/outputs/apk/androidTest/debug/parent-debug-androidTest.apk
 check_screen() {
     adb shell am start -W -n "$1"
-    sleep 3
-    adb shell uiautomator dump /sdcard/screen.xml
-    adb exec-out cat /sdcard/screen.xml > screen.xml
-    grep -Fq "$2" screen.xml
-    rm screen.xml
+    for i in $(seq 1 15); do
+        sleep 2
+        adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || continue
+        adb exec-out cat /sdcard/screen.xml > screen.xml 2>/dev/null || continue
+        if grep -Fq "$2" screen.xml; then rm screen.xml; return 0; fi
+    done
+    echo "check_screen: '$2' not found for $1" >&2
+    cat screen.xml >&2 || true
+    rm -f screen.xml
+    return 1
 }
 check_screen "$parent/.Family" "Mi familia"
 check_screen "$home" "Emergencias"
@@ -25,6 +30,8 @@ check_screen "$home" "Falta vinculación por QR"
 adb shell pm grant "$child" android.permission.CAMERA
 adb shell am instrument -w -e class es.safephone.child.OwnerTest "$child.test/$runner" | tee instrumentation.txt
 grep -Fq 'OK (1 test)' instrumentation.txt
+adb shell am instrument -w -e class es.safephone.child.EmergencyTest "$child.test/$runner" | tee emergency.txt
+grep -Fq 'OK (1 test)' emergency.txt
 
 adult() {
     local role=$1
