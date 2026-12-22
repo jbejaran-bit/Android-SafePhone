@@ -3,7 +3,6 @@ package es.safephone.child
 import android.app.ActivityManager
 import android.content.Intent
 import android.os.SystemClock
-import android.telecom.TelecomManager
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 import java.util.concurrent.FutureTask
@@ -59,10 +58,18 @@ class Cycle {
         until("foreground") { home.hasWindowFocus() }
         if(initial) {
             order("activate",true)
-            val dialer=checkNotNull(ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage)
+            val candidates=p.emergencyPackages()
+            check(candidates.isNotEmpty())
+            val d=ctx.getSystemService(android.app.admin.DevicePolicyManager::class.java)!!
+            val admin=android.content.ComponentName(ctx,Admin::class.java)
+            check(d.getLockTaskPackages(admin).toSet().containsAll(candidates)) {
+                "Lock Task must allowlist every emergency fallback: $candidates"
+            }
+            lateinit var dialer:String
             main {
                 val intent=p.emergency()
-                check(intent.action==Intent.ACTION_DIAL && intent.`package`==dialer)
+                dialer=checkNotNull(intent.`package`)
+                check(intent.action==Intent.ACTION_DIAL && dialer in candidates)
                 home.startActivity(intent)
             }
             until("dialer $dialer") { test.uiAutomation.rootInActiveWindow?.packageName?.toString()==dialer }

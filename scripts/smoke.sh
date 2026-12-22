@@ -25,6 +25,8 @@ check_screen "$home" "Falta vinculación por QR"
 adb shell pm grant "$child" android.permission.CAMERA
 adb shell am instrument -w -e class es.safephone.child.OwnerTest "$child.test/$runner" | tee instrumentation.txt
 grep -Fq 'OK (1 test)' instrumentation.txt
+adb shell am instrument -w -e class es.safephone.child.EmergencyTest "$child.test/$runner" | tee emergency.txt
+grep -Fq 'OK (1 test)' emergency.txt
 
 adult() {
     local role=$1

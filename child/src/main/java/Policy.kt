@@ -94,21 +94,44 @@ class Policy(private val c:Context) {
             "Calculadora" to listOf("com.google.android.calculator","com.sec.android.app.popupcalculator","com.miui.calculator","com.android.calculator2")
         ).mapValues { (_,choices)->choices.firstOrNull { trusted(it) && pm.getLaunchIntentForPackage(it)!=null } }
     }
+    private fun emergencyIntent()=Intent(Intent.ACTION_DIAL,android.net.Uri.parse(
+        if(c.getSystemService(android.telephony.TelephonyManager::class.java)?.isEmergencyNumber("112")==true)
+            "tel:112" else "tel:"))
+    // Every enabled system package that can open the emergency dialer, best first:
+    // the default dialer, then known dialers, then any other system handler.
+    // Emergency access must not depend on one package being present and healthy.
+    fun emergencyPackages():List<String> = runCatching {
+        val known=listOf("com.google.android.dialer","com.samsung.android.dialer","com.android.dialer",
+            "com.android.contacts","com.android.emergency")
+        val found=(if(Build.VERSION.SDK_INT>=33) pm.queryIntentActivities(emergencyIntent(),
+                android.content.pm.PackageManager.ResolveInfoFlags.of(
+                    android.content.pm.PackageManager.MATCH_ALL.toLong()))
+            else @Suppress("DEPRECATION") pm.queryIntentActivities(emergencyIntent(),
+                android.content.pm.PackageManager.MATCH_ALL))
+            .map { it.activityInfo }
+            .filter { it.exported && it.enabled && it.applicationInfo.enabled && system(it.packageName) }
+            .map { it.packageName }.distinct()
+        val rank={ pkg:String -> when {
+            pkg==telecom.defaultDialerPackage -> 0
+            pkg in known -> 1+known.indexOf(pkg)
+            else -> 1+known.size
+        } }
+        found.sortedBy(rank)
+    }.getOrDefault(emptyList())
     fun emergency(): Intent {
-        val dialer=checkNotNull(telecom.defaultDialerPackage)
-        check(system(dialer))
-        val supported=c.getSystemService(android.telephony.TelephonyManager::class.java)?.isEmergencyNumber("112")==true
-        return Intent(Intent.ACTION_DIAL,android.net.Uri.parse(if(supported) "tel:112" else "tel:")).setPackage(dialer)
+        // ACTION_DIAL only: the user always confirms the call. Pin to the best
+        // system candidate; with none, leave unpinned so Android can still route
+        // it instead of failing before the system gets a chance.
+        val intent=emergencyIntent()
+        emergencyPackages().firstOrNull()?.let { intent.setPackage(it) }
+        return intent
     }
-    private fun emergencyPackage()=runCatching {
-        emergency().resolveActivity(pm)?.packageName?.takeIf { system(it) }
-    }.getOrNull()
     fun issues():List<String> = buildList {
         if(!owner) add("Falta Device Owner")
         if(!ready) add("Falta vinculación por QR")
         if(c.checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             add("Autoriza la cámara para poder leer firmas sin internet")
-        if(emergencyPackage()==null) add("Sin marcador de emergencia confirmado")
+        if(emergencyPackages().isEmpty()) add("Sin marcador de emergencia confirmado")
         if(requireAllApps()) apps().filterValues { it==null }.keys.forEach { add("Revisar $it") }
     }
     private val restrictions=applicable(listOf(DISALLOW_SAFE_BOOT,DISALLOW_FACTORY_RESET,DISALLOW_INSTALL_APPS,
@@ -116,7 +139,10 @@ class Policy(private val c:Context) {
         DISALLOW_DEBUGGING_FEATURES,DISALLOW_ADD_USER,DISALLOW_USER_SWITCH,DISALLOW_USB_FILE_TRANSFER))
     fun enforce() {
         check(locked)
-        val emergency=checkNotNull(emergencyPackage())
+        // Allowlist every emergency candidate, not just the current best, so
+        // Lock Task can never block the fallback dialer.
+        val emergency=emergencyPackages()
+        check(emergency.isNotEmpty())
         val allowed=(apps().values.filterNotNull()+c.packageName+emergency).distinct().toTypedArray()
         d.setLockTaskPackages(admin,allowed)
         d.setLockTaskFeatures(admin,LOCK_TASK_FEATURE_HOME or LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
