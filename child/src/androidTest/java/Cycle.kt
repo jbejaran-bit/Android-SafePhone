@@ -18,7 +18,7 @@ class Cycle {
     private val am=ctx.getSystemService(ActivityManager::class.java)!!
     private val dir=ctx.filesDir
     private lateinit var home:Home
-    private val expectedTask=args.getString("expectedTask")?.toIntOrNull()
+    private var expectedTask=args.getString("expectedTask")?.toIntOrNull()
     private fun main(block:()->Unit) {
         val task=FutureTask<Unit> { block() }
         test.runOnMainSync(task)
@@ -170,7 +170,30 @@ class Cycle {
         } else {
             mode(true)
             order("open",false)
+            // A valid unlock removes our HOME preference. Android can finish the
+            // old task as the stock launcher returns. Never sign a new LOCK in
+            // a disappearing activity. Only reopen after verifying full exit.
+            check(p.ready && !p.locked && !p.confirmed())
+            val manager=ctx.getSystemService(DevicePolicyManager::class.java)!!
+            check(manager.getLockTaskPackages(android.content.ComponentName(ctx,Admin::class.java)).isEmpty())
+            test.uiAutomation.waitForIdle(1000,15000)
+            if(!homeResumed()) {
+                val component="${ctx.packageName}/es.safephone.child.Home"
+                val start=test.uiAutomation.executeShellCommand("am start -W -n $component")
+                val result=android.os.ParcelFileDescriptor.AutoCloseInputStream(start)
+                    .bufferedReader().use { it.readText() }
+                check("Status: ok" in result) { result }
+                until("reopened after signed exit") { homeResumed() }
+                val fd=test.uiAutomation.executeShellCommand("dumpsys activity activities")
+                val resumed=android.os.ParcelFileDescriptor.AutoCloseInputStream(fd)
+                    .bufferedReader().use { it.readText() }.lineSequence()
+                    .first { it.trimStart().startsWith("topResumedActivity=") }
+                check(component in resumed)
+                expectedTask=checkNotNull(Regex("""\bt(\d+)\b""").find(resumed)).groupValues[1].toInt()
+            }
+            mode(false)
             order("again",true)
+            until("locked Home before backup recovery") { homeResumed() }
             order("recover",false)
             val d=ctx.getSystemService(android.app.admin.DevicePolicyManager::class.java)!!
             val admin=android.content.ComponentName(ctx,Admin::class.java)
