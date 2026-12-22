@@ -27,11 +27,9 @@ check_screen "es.safephone.parent.pilot/es.safephone.parent.Family" "Leer prueba
 check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
 adb shell dpm list-owners
 python3 pilot/emulator.py preparar
-adb shell am force-stop "$pilot"
 check_screen "$pilot/es.safephone.child.Home" "Escanear clave del adulto principal"
 adb shell dpm list-owners
 python3 pilot/emulator.py retirar
-adb shell am force-stop "$pilot"
 check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
 adb uninstall "$pilot"
 adb uninstall es.safephone.parent.pilot

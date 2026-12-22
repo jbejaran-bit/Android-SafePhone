@@ -69,8 +69,23 @@ class Home : Screen() {
         if(active) observeLock(true)
         else notice="Restricciones retiradas. La administración sigue instalada."
     }
+    // USB enrollment and removal can happen without pausing the foreground activity.
+    // Recreate only on an ownership transition, dropping stale pairing and approval UI.
+    private var ownerAtLaunch=false
+    private val watchPilotOwner=object : Runnable {
+        override fun run() {
+            if(isFinishing || isDestroyed) return
+            if(policy.owner!=ownerAtLaunch) recreate()
+            else window.decorView.postDelayed(this,1000L)
+        }
+    }
+    override fun onPause() {
+        window.decorView.removeCallbacks(watchPilotOwner)
+        super.onPause()
+    }
     override fun onResume() {
         super.onResume()
+        if(packageName=="es.safephone.child.pilot") window.decorView.post(watchPilotOwner)
         activeInstance=this
         active=policy.locked
         runCatching {
@@ -89,6 +104,7 @@ class Home : Screen() {
     }
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
+        ownerAtLaunch=policy.owner
         setContent {
             Page("Mi teléfono", top = {
                 Button(onClick={
@@ -101,7 +117,7 @@ class Home : Screen() {
             }) {
                 if (!active && !policy.ready) {
                     if (!policy.owner) Text("Falta Device Owner", style=MaterialTheme.typography.titleLarge)
-                    VariantPanel(this@Home,policy)
+                    key(policy.owner) { VariantPanel(this@Home,policy) }
                     checks.filterNot { it=="Falta Device Owner" }.forEach { Text(it) }
                 }
                 apps.entries.chunked(2).forEach { row ->
