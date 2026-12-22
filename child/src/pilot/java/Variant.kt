@@ -11,7 +11,11 @@ import es.safephone.Wire
 
 @Composable internal fun VariantPanel(home:Home, p:Policy) {
     Text("Piloto supervisado · conserva la depuración USB. Solo para un móvil de prueba.")
-    if (!p.owner || p.ready) return
+    if (!p.owner) {
+        Text("Conecta el móvil de prueba al PC. Ejecuta Comprobar antes de Preparar. No borres datos.")
+        return
+    }
+    if (p.ready) return
     var pairing by remember { mutableStateOf(Pairing()) }
     var step by remember { mutableIntStateOf(0) }
     var challenge by remember { mutableStateOf("") }

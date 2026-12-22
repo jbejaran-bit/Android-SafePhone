@@ -99,7 +99,11 @@ class Home : Screen() {
                     Text("Emergencias")
                 }
             }) {
-                if (!active && !policy.ready) VariantPanel(this@Home,policy)
+                if (!active && !policy.ready) {
+                    if (!policy.owner) Text("Falta Device Owner", style=MaterialTheme.typography.titleLarge)
+                    VariantPanel(this@Home,policy)
+                    checks.filterNot { it=="Falta Device Owner" }.forEach { Text(it) }
+                }
                 apps.entries.chunked(2).forEach { row ->
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         row.forEach { (name,pkg) ->
@@ -117,7 +121,7 @@ class Home : Screen() {
                         val missing=apps.filterValues { it==null }.keys
                         if(missing.isNotEmpty()) Text("No disponibles: "+missing.joinToString())
                     }
-                    checks.forEach { Text(it) }
+                    if (policy.ready) checks.forEach { Text(it) }
                     if (policy.ready) VariantPanel(this@Home,policy)
                     if((policy.ready || policy.owner) && checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                         OutlinedButton(onClick={camera.launch(android.Manifest.permission.CAMERA)}) { Text("Permitir lectura de QR") }
@@ -133,6 +137,7 @@ class Home : Screen() {
                         Text(if(active) "Solicitar desbloqueo" else "Solicitar activación")
                     }
                     if(pending!=null) {
+                        if(qr.isEmpty()) OutlinedButton(onClick={qr=pending?.request.orEmpty()}) { Text("Volver a mostrar solicitud") }
                         Button(onClick={scan { receive(it) }}) { Text("Leer firma del adulto") }
                         if(policy.server.isNotEmpty()) OutlinedButton(onClick={
                             exchange(policy.server,policy.id,"answer"){ receive(it) }

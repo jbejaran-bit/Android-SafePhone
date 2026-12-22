@@ -14,7 +14,7 @@ check_screen() {
     sleep 3
     adb shell uiautomator dump /sdcard/screen.xml
     adb exec-out cat /sdcard/screen.xml > screen.xml
-    grep -Fq "$2" screen.xml
+    grep -Fq "$2" screen.xml || { echo "Missing expected screen: $2"; grep -oE 'text="[^"]+"' screen.xml | head -30 || true; exit 1; }
     rm screen.xml
 }
 check_screen "$parent/.Family" "Mi familia"
@@ -24,9 +24,11 @@ adb install -t child/build/outputs/apk/pilot/child-pilot.apk
 adb install parent/build/outputs/apk/pilot/parent-pilot.apk
 check_screen "es.safephone.parent.pilot/es.safephone.parent.Family" "Leer prueba o solicitud"
 check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
+adb shell dpm list-owners
 adb shell dpm set-device-owner "$pilot/es.safephone.child.Admin"
 adb shell am force-stop "$pilot"
 check_screen "$pilot/es.safephone.child.Home" "Escanear clave del adulto principal"
+adb shell dpm list-owners
 adb shell dpm remove-active-admin "$pilot/es.safephone.child.Admin"
 adb shell am force-stop "$pilot"
 check_screen "$pilot/es.safephone.child.Home" "Falta Device Owner"
