@@ -1,4 +1,4 @@
-# Resultados · 12 de diciembre de 2026
+# Resultados · actualizado 22 de diciembre de 2026
 
 ## Compilación local de entrega
 
@@ -59,3 +59,9 @@ Revisión de entrada 72c677b. Solo se incorporaron documentos y sus hashes. No s
 - Se comprobó el ZIP original. Todos los nombres y los hashes SHA-256 de las entradas descomprimidas coinciden con la nueva compilación, 146 de 146 en Infantil y 145 de 145 en Familia. Las firmas v2 son válidas. Las claves debug son distintas, por lo que los APK completos tienen hashes diferentes. No mezclar versiones ni usar la nueva compilación como actualización de la original.
 - Nueva huella SHA-256 del certificado de laboratorio f744516090f497dee5e5ea3994dc11dd6187882b0f2c27bfc99790d000e60b80. APK infantil ce5c9509c0f37a51e6df370e9c565104709035b00fe24b594769c12f913ebe4f. APK familiar 4584ab52602829ecc8844d42332791f4fb3ea4490f9bb404b87210aae284827d.
 - [Ejecución 8 en GitHub Actions](https://github.com/jbejaran-bit/Android-SafePhone/actions/runs/49030725581). Pasó la prueba de Android 15 en emulador. Se repitieron la apertura de las dos apps, la asignación del rol por ADB, la comprobación de estado sin vincular y el test instrumentado de políticas aisladas. Sin validación de alta QR, llamadas, bloqueo efectivo, reinicio o recuperación en hardware.
+
+## 22 de diciembre de 2026 — marcador de emergencia (PR #2)
+
+- [Actions #70](https://github.com/jbejaran-bit/Android-SafePhone/actions/runs/51107309911) FALLÓ en el smoke del emulador antes de EmergencyTest/Cycle (espera fija de 3 s antes de volcar la UI). Corrección `9417cb6`: reintentos de comprobación de pantalla.
+- [Actions #71](https://github.com/jbejaran-bit/Android-SafePhone/actions/runs/51112450087) PASÓ en emulador API 35 con KVM: build/lint, OwnerTest OK, EmergencyTest OK, Cycle OK — marcador abierto y retorno con Android LOCKED, LOCKED tras reinicio, recuperación firmada verificada. PR #2 fusionado en `c1f18eef`.
+- Sin probar: hardware físico/marcadores OEM, llamada de emergencia real (nunca se cursa por diseño), alta por QR.
