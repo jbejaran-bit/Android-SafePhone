@@ -5,6 +5,9 @@ child=es.safephone.child.lab
 parent=es.safephone.parent
 runner=androidx.test.runner.AndroidJUnitRunner
 home=$child/es.safephone.child.Home
+# Give the system launcher time to finish first-boot setup before installing four APKs.
+adb shell am wait-for-broadcast-idle
+sleep 10
 adb install child/build/outputs/apk/debug/child-debug.apk
 adb install parent/build/outputs/apk/debug/parent-debug.apk
 adb install child/build/outputs/apk/androidTest/debug/child-debug-androidTest.apk
@@ -14,6 +17,20 @@ check_screen() {
     sleep 3
     adb shell uiautomator dump /sdcard/screen.xml
     adb exec-out cat /sdcard/screen.xml > screen.xml
+    # A slow first boot can show a Pixel Launcher ANR over the first activity.
+    # Only choose Wait for that exact system dialog, never for a SafePhone ANR.
+    if [[ "$1" == "$parent/.Family" ]] && grep -Fq "Pixel Launcher isn't responding" screen.xml; then
+        python3 - <<'PY'
+import re, subprocess, xml.etree.ElementTree as ET
+nodes = ET.parse("screen.xml").findall(".//node[@package='android'][@text='Wait']")
+assert len(nodes)==1
+x,y,r,b=map(int,re.findall(r'\d+',nodes[0].attrib["bounds"]))
+subprocess.run(["adb","shell","input","tap",str((x+r)//2),str((y+b)//2)],check=True)
+PY
+        sleep 6
+        adb shell uiautomator dump /sdcard/screen.xml
+        adb exec-out cat /sdcard/screen.xml > screen.xml
+    fi
     grep -Fq "$2" screen.xml || { echo "Missing expected screen: $2"; grep -oE 'text="[^"]+"' screen.xml | head -30 || true; exit 1; }
     rm screen.xml
 }
