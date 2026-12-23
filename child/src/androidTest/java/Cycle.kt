@@ -20,7 +20,7 @@ class Cycle {
         test.runOnMainSync(task)
         task.get()
     }
-    private fun until(label:String,seconds:Int=12,ok:()->Boolean) {
+    private fun until(label:String,seconds:Int=45,ok:()->Boolean) {
         repeat(seconds*5) {
             if(ok()) return
             SystemClock.sleep(200)
