@@ -5,14 +5,34 @@ child=es.safephone.child.lab
 parent=es.safephone.parent
 runner=androidx.test.runner.AndroidJUnitRunner
 home=$child/es.safephone.child.Home
+# On any failure, dump enough state to identify the failing stage from CI logs alone.
+trap 'rc=$?; echo "SMOKE FAILED rc=$rc line=$LINENO" >&2; ls -l *.txt 2>/dev/null >&2; tail -n 30 instrumentation.txt emergency.txt cycle.txt adult.txt 2>/dev/null >&2; adb shell dumpsys activity activities 2>/dev/null | grep -Ei "locktask|mResumedActivity|topResumedActivity" | tail -12 >&2; adb logcat -d -t 200 2>/dev/null | grep -E "AndroidRuntime|TestRunner|LockTask|FATAL" | tail -40 >&2; exit $rc' ERR
+# Deterministic readiness: boot complete + user unlocked (credential-encrypted
+# storage, which Policy uses, is unavailable until user 0 unlocks).
+adb wait-for-device
+for i in {1..90}; do
+    [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break
+    sleep 2
+done
+[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo "boot not completed" >&2; exit 1; }
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+for i in {1..60}; do
+    adb shell dumpsys user 2>/dev/null | grep -Eq 'State: RUNNING_UNLOCKED|RUNNING_UNLOCKED' && break
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    sleep 2
+done
 adb install child/build/outputs/apk/debug/child-debug.apk
 adb install parent/build/outputs/apk/debug/parent-debug.apk
 adb install child/build/outputs/apk/androidTest/debug/child-debug-androidTest.apk
 adb install parent/build/outputs/apk/androidTest/debug/parent-debug-androidTest.apk
 check_screen() {
-    adb shell am start -W -n "$1"
-    for i in $(seq 1 15); do
+    adb shell am start -W -n "$1" || true
+    for i in $(seq 1 20); do
         sleep 2
+        # Re-issue start: on a slow emulator the first start can land before
+        # the package/activity is ready and the screen never appears.
+        if (( i % 5 == 0 )); then adb shell am start -W -n "$1" >/dev/null 2>&1 || true; fi
         adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || continue
         adb exec-out cat /sdcard/screen.xml > screen.xml 2>/dev/null || continue
         if grep -Fq "$2" screen.xml; then rm screen.xml; return 0; fi
@@ -73,10 +93,15 @@ locked() {
     adb shell dumpsys activity activities > state.txt
     grep -Eq 'mLockTaskModeState=(LOCKED|LOCK_TASK_MODE_LOCKED|1)' state.txt && grep -q "$child" state.txt
 }
+wait_locked() {
+    for i in {1..30}; do if locked; then return 0; fi; sleep 2; done
+    grep -Ei "locktask|mResumedActivity" state.txt >&2 || true
+    return 1
+}
 cycle before
 sign activate primary LOCK
 wait_file readyToReboot
-locked || { grep -Ei "locktask|mResumedActivity" state.txt; exit 1; }
+wait_locked
 echo "Dialer opened and returned, Android LOCKED"
 boot=$(adb shell cat /proc/sys/kernel/random/boot_id)
 adb reboot
@@ -86,11 +111,15 @@ for i in {1..120}; do
     if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
     sleep 2
 done
+[[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { echo "reboot: boot not completed" >&2; exit 1; }
 [[ "$boot" != "$(adb shell cat /proc/sys/kernel/random/boot_id)" ]]
-adb shell input keyevent KEYCODE_WAKEUP
-adb shell wm dismiss-keyguard
-for i in {1..40}; do if locked; then break; fi; sleep 2; done
-locked || { grep -Ei 'locktask|mResumedActivity' state.txt; exit 1; }
+adb shell input keyevent KEYCODE_WAKEUP || true
+for i in {1..60}; do
+    adb shell dumpsys user 2>/dev/null | grep -Eq 'State: RUNNING_UNLOCKED|RUNNING_UNLOCKED' && break
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    sleep 2
+done
+wait_locked
 echo "Android LOCKED again after reboot before instrumentation"
 cycle after
 sign open primary OPEN
