@@ -24,9 +24,23 @@ class Home : Screen() {
     private var transition=0
     private fun observeLock(initial:Boolean) {
         val token=++transition
-        val deadline=SystemClock.elapsedRealtime()+8000L
+        // 30s, not 8s: on a slow emulator/OEM the async Lock Task transition
+        // can exceed 8s, and rolling back then leaves the phone unlocked
+        // (Actions run #81 attempt 2: Cycle Timeout lock=true, mode=NONE).
+        val deadline=SystemClock.elapsedRealtime()+30000L
+        var nextRetry=0L
         fun verify() {
             if(isDestroyed || token!=transition || !policy.locked) return
+            // Retry entering: startLockTask() is fire-and-forget and can be
+            // dropped if the activity was not yet top-resumed; enter() is
+            // idempotent (no-op unless mode is NONE). Throttled to 2s so a
+            // slow transition is not spammed with startLockTask() calls
+            // every poll (100ms) on OEM builds.
+            val now=SystemClock.elapsedRealtime()
+            if(!policy.confirmed() && now>=nextRetry) {
+                nextRetry=now+2000L
+                runCatching { policy.enter(this) }
+            }
             if(policy.confirmed()) {
                 if(pending==null) notice="Modo básico activo"
             } else if(SystemClock.elapsedRealtime()<deadline) {
@@ -71,12 +85,15 @@ class Home : Screen() {
         runCatching {
             apps=policy.apps()
             checks=policy.issues()
-            if(active) {
-                policy.enforce()
-                policy.enter(this)
-                if(pending==null) observeLock(false)
-            }
-        }.onFailure { notice="No se pudo confirmar la protección. Contacta con el adulto." }
+        }
+        if(active) {
+            // Fail closed: a policy re-apply failure (e.g. dialer broke)
+            // must never skip entering Lock Task.
+            val applied=runCatching { policy.enforce(requireEmergency=false) }.isSuccess
+            runCatching { policy.enter(this) }
+            if(pending==null) observeLock(false)
+            if(!applied) notice="No se pudo confirmar la protección. Contacta con el adulto."
+        }
     }
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
