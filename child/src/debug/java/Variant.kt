@@ -43,3 +43,4 @@ internal object CableEnrollment {
 internal fun applicable(flags:List<String>) =
     if(virtualLab) flags - UserManager.DISALLOW_DEBUGGING_FEATURES else flags
 internal fun requireAllApps() = !virtualLab
+internal fun requireSecureLock() = !virtualLab

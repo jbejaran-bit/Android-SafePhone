@@ -25,7 +25,7 @@ class Cycle {
             if(ok()) return
             SystemClock.sleep(200)
         }
-        error("Timeout $label, mode="+am.lockTaskModeState)
+        error("Timeout $label, mode="+am.lockTaskModeState+", locked="+p.locked)
     }
     private fun mode(active:Boolean) {
         until("lock=$active") {
@@ -65,6 +65,16 @@ class Cycle {
             check(d.getLockTaskPackages(admin).toSet().containsAll(candidates)) {
                 "Lock Task must allowlist every emergency fallback: $candidates"
             }
+            val applied=d.getUserRestrictions(admin)
+            for(flag in listOf(android.os.UserManager.DISALLOW_CONFIG_WIFI,
+                android.os.UserManager.DISALLOW_CONFIG_TETHERING,
+                android.os.UserManager.DISALLOW_CONFIG_VPN,
+                android.os.UserManager.DISALLOW_CONFIG_DATE_TIME,
+                android.os.UserManager.DISALLOW_CONFIG_CELL_BROADCASTS,
+                android.os.UserManager.DISALLOW_NETWORK_RESET))
+                check(applied.getBoolean(flag)) { "restriction not applied: $flag" }
+            check(d.getKeyguardDisabledFeatures(admin) and
+                android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_SECURE_CAMERA != 0)
             lateinit var dialer:String
             main {
                 val intent=p.emergency()
@@ -100,6 +110,18 @@ class Cycle {
             check(d.getLockTaskPackages(admin).isEmpty())
             check(!d.isUninstallBlocked(admin,ctx.packageName))
             check(!d.getUserRestrictions(admin).getBoolean(android.os.UserManager.DISALLOW_FACTORY_RESET))
+            // Hardening must fully reverse on authorized unlock: connectivity
+            // restrictions cleared, lockscreen surfaces restored.
+            val restrictions=d.getUserRestrictions(admin)
+            for(flag in listOf(android.os.UserManager.DISALLOW_CONFIG_WIFI,
+                android.os.UserManager.DISALLOW_CONFIG_TETHERING,
+                android.os.UserManager.DISALLOW_CONFIG_VPN,
+                android.os.UserManager.DISALLOW_CONFIG_DATE_TIME,
+                android.os.UserManager.DISALLOW_CONFIG_CELL_BROADCASTS,
+                android.os.UserManager.DISALLOW_NETWORK_RESET))
+                check(!restrictions.getBoolean(flag)) { "restriction not cleared: $flag" }
+            check(d.getKeyguardDisabledFeatures(admin)==
+                android.app.admin.DevicePolicyManager.KEYGUARD_DISABLE_FEATURES_NONE)
         }
     }
 }

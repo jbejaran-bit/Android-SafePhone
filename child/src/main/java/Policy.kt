@@ -38,7 +38,7 @@ class Setup : Activity() {
 class Boot : BroadcastReceiver() {
     override fun onReceive(context:Context,intent:Intent) {
         val p=Policy(context)
-        if(intent.action==Intent.ACTION_BOOT_COMPLETED && p.locked) runCatching { p.enforce() }
+        if(intent.action==Intent.ACTION_BOOT_COMPLETED && p.locked) runCatching { p.enforce(requireEmergency=false) }
     }
 }
 
@@ -132,17 +132,49 @@ class Policy(private val c:Context) {
         if(c.checkSelfPermission(android.Manifest.permission.CAMERA)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             add("Autoriza la cámara para poder leer firmas sin internet")
         if(emergencyPackages().isEmpty()) add("Sin marcador de emergencia confirmado")
+        // Without a screen lock anyone holding the phone has full access and
+        // factory-reset protection has nothing to bind to. The emulator lab
+        // has no PIN by design, so only physical devices are gated.
+        if(requireSecureLock() && c.getSystemService(KeyguardManager::class.java)?.isDeviceSecure!=true)
+            add("Configura un PIN o contraseña de pantalla antes de activar")
         if(requireAllApps()) apps().filterValues { it==null }.keys.forEach { add("Revisar $it") }
     }
     private val restrictions=applicable(listOf(DISALLOW_SAFE_BOOT,DISALLOW_FACTORY_RESET,DISALLOW_INSTALL_APPS,
         DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY,DISALLOW_UNINSTALL_APPS,DISALLOW_APPS_CONTROL,
-        DISALLOW_DEBUGGING_FEATURES,DISALLOW_ADD_USER,DISALLOW_USER_SWITCH,DISALLOW_USB_FILE_TRANSFER))
-    fun enforce() {
+        DISALLOW_DEBUGGING_FEATURES,DISALLOW_ADD_USER,DISALLOW_USER_SWITCH,DISALLOW_USB_FILE_TRANSFER,
+        // Connectivity and identity settings a child must not change alone:
+        // turning Wi-Fi/mobile data off cuts parent contact, tethering/VPN/
+        // private DNS bypass network controls, date/time breaks challenge
+        // expiry assumptions, cell-broadcast config can silence emergency
+        // alerts, credentials/default-apps changes weaken the lock itself.
+        DISALLOW_CONFIG_WIFI,DISALLOW_CONFIG_MOBILE_NETWORKS,DISALLOW_DATA_ROAMING,
+        DISALLOW_CONFIG_TETHERING,DISALLOW_CONFIG_VPN,DISALLOW_CONFIG_PRIVATE_DNS,
+        DISALLOW_CONFIG_DATE_TIME,DISALLOW_CONFIG_LOCATION,DISALLOW_CONFIG_CREDENTIALS,
+        DISALLOW_CONFIG_CELL_BROADCASTS,DISALLOW_NETWORK_RESET,
+        DISALLOW_OUTGOING_BEAM)
+        // DISALLOW_CONFIG_DEFAULT_APPS exists only from API 34; on older
+        // Android the unknown restriction is not enforced and could fail
+        // enforce()'s applied-check, blocking activation. Guard it; below
+        // API 34 DISALLOW_APPS_CONTROL still limits app changes.
+        + if(Build.VERSION.SDK_INT>=34) listOf(DISALLOW_CONFIG_DEFAULT_APPS) else emptyList())
+    // Lockscreen surfaces that leak or escape: secure camera opens gallery/
+    // sharing, notifications expose message content and reply actions,
+    // trust agents can keep the phone unlocked, shortcuts open OEM tools.
+    // Biometric unlock itself stays enabled for the child/parent.
+    private val keyguardFeatures=KEYGUARD_DISABLE_SECURE_CAMERA or
+        KEYGUARD_DISABLE_SECURE_NOTIFICATIONS or KEYGUARD_DISABLE_UNREDACTED_NOTIFICATIONS or
+        KEYGUARD_DISABLE_REMOTE_INPUT or KEYGUARD_DISABLE_TRUST_AGENTS or
+        KEYGUARD_DISABLE_SHORTCUTS_ALL or KEYGUARD_DISABLE_WIDGETS_ALL
+    fun enforce(requireEmergency:Boolean=true) {
         check(locked)
         // Allowlist every emergency candidate, not just the current best, so
-        // Lock Task can never block the fallback dialer.
+        // Lock Task can never block the fallback dialer. Initial activation
+        // refuses to lock without one (issues() gates it too). Re-applying
+        // after reboot/resume must fail closed instead: if the dialer later
+        // breaks, keep every other restriction and Lock Task in place and
+        // surface the problem, never drop to an unrestricted phone.
         val emergency=emergencyPackages()
-        check(emergency.isNotEmpty())
+        check(emergency.isNotEmpty() || !requireEmergency)
         val allowed=(apps().values.filterNotNull()+c.packageName+emergency).distinct().toTypedArray()
         d.setLockTaskPackages(admin,allowed)
         d.setLockTaskFeatures(admin,LOCK_TASK_FEATURE_HOME or LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
@@ -152,11 +184,14 @@ class Policy(private val c:Context) {
             addCategory(Intent.CATEGORY_DEFAULT)
         },ComponentName(c,Home::class.java))
         d.setUninstallBlocked(admin,c.packageName,true)
+        d.setKeyguardDisabledFeatures(admin,keyguardFeatures)
         restrictions.forEach { d.addUserRestriction(admin,it) }
         val applied=d.getUserRestrictions(admin)
         check(restrictions.all { applied.getBoolean(it) })
         check(d.getLockTaskPackages(admin).toSet()==allowed.toSet())
         check(d.isUninstallBlocked(admin,c.packageName))
+        // OEMs may mask unsupported bits; require at least secure-camera off.
+        check(d.getKeyguardDisabledFeatures(admin) and KEYGUARD_DISABLE_SECURE_CAMERA!=0)
     }
     fun enter(activity:Activity) {
         check(locked && d.isLockTaskPermitted(c.packageName))
@@ -181,6 +216,7 @@ class Policy(private val c:Context) {
     }
     private fun restore(activity:Activity) {
         restrictions.reversed().forEach { d.clearUserRestriction(admin,it) }
+        d.setKeyguardDisabledFeatures(admin,KEYGUARD_DISABLE_FEATURES_NONE)
         d.setUninstallBlocked(admin,c.packageName,false)
         d.clearPackagePersistentPreferredActivities(admin,c.packageName)
         runCatching { activity.stopLockTask() }
